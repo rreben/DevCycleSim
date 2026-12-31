@@ -348,6 +348,8 @@ devcyclesim run --stories-file examples/example_11_large/large_stories.json --du
 
 Add `--batch-phases spec,dev,test` to compare with a waterfall process. To draw other defects, run `python examples/generate_realistic_scenarios.py --seed 7` (this overwrites both files).
 
+How much more effort a waterfall process needs because defects are found late is estimated in [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German). To reproduce the numbers, run `python examples/rework_costs/rework_costs.py results.csv`.
+
 ## CLI Usage
 
 DevCycleSim provides a command-line interface (CLI) for running simulations. Here are the main options:
@@ -372,9 +374,12 @@ The word `run` is optional.
 - `--plot`: Plot simulation results
 - `--highlight-feature TEXT`: Feature ID to highlight in the plot (e.g. "FEATURE-1")
 - `--batch-phases TEXT`: Comma-separated list of phases (spec,dev,test) to use Batch Release policy
-- `--rework-factor FLOAT`: How much rework grows per day of defect age (default: 0.1)
+- `--rework-factor FLOAT`: How much rework grows per day of defect age (default: 0.05, i.e. one extra day per correction phase for every 20 days). This is an estimate, so compare a range such as 0 to 0.1
+- `--rework-aging [all|origin]`: Which correction phases get more expensive with the age of a defect: `all` (default) or only the phase of `origin`, where the defect was made
 
 There is also a ```--help```feature
+
+Text output ends with a summary: total effort in person days, the share spent on rework, the mean age of defects when they are found, and the duration. JSON output contains the same figures under `summary`. Only rework triggered by a `defect_discovery_phase` counts as rework there; rework written into a story as ordinary tasks counts as normal work.
 
 ### Examples
 

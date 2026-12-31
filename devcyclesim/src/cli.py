@@ -7,7 +7,9 @@ import random
 import numpy as np
 
 from devcyclesim.src.process import Process, ResourcePlan
-from devcyclesim.src.user_story import UserStory, Phase, Task
+from devcyclesim.src.user_story import (
+    DEFAULT_REWORK_FACTOR, Phase, ReworkAging, Task, UserStory
+)
 from devcyclesim.src.visualization import plot_simulation_results
 
 
@@ -64,10 +66,22 @@ class RunCommand(click.Command):
 )
 @click.option(
     '--rework-factor',
-    default=0.1,
+    default=DEFAULT_REWORK_FACTOR,
+    show_default=True,
     help=(
         "Factor for rework cost calculation. "
-        "Cost = Base + (Age * Factor). Default: 0.1"
+        "Cost = Base + (Age * Factor)."
+    )
+)
+@click.option(
+    '--rework-aging',
+    type=click.Choice([aging.value for aging in ReworkAging]),
+    default=ReworkAging.ALL.value,
+    show_default=True,
+    help=(
+        "Which correction phases get more expensive with the age of a "
+        "defect: all of them, or only the phase of origin, where the "
+        "defect was made"
     )
 )
 def run(
@@ -84,6 +98,7 @@ def run(
     highlight_feature,
     batch_phases,
     rework_factor,
+    rework_aging,
 ):
     """DevCycleSim - A simulation for development processes.
 
@@ -224,7 +239,8 @@ def run(
                                     priority=story_data.get("priority", 1),
                                     feature_id=story_data.get(
                                         "feature_id", "default_feature"),
-                                    rework_factor=rework_factor
+                                    rework_factor=rework_factor,
+                                    rework_aging=ReworkAging(rework_aging)
                                 )
                                 process.add(story)
                             else:
@@ -261,6 +277,7 @@ def run(
                     }
                 )
                 story.rework_factor = rework_factor
+                story.rework_aging = ReworkAging(rework_aging)
                 process.add(story)
 
         if verbose:
@@ -271,6 +288,7 @@ def run(
 
         # Collect statistics first
         stats = process.get_statistics()
+        summary = process.get_summary()
         
         # Plot erstellen wenn gewünscht
         if plot:
@@ -323,7 +341,8 @@ def run(
             # For JSON, include completion dates in a separate section
             output_data = {
                 "daily_statistics": stats_dict,
-                "task_completion_dates": serializable_completion_dates
+                "task_completion_dates": serializable_completion_dates,
+                "summary": summary.to_dict()
             }
             output = json.dumps(output_data, indent=2)
         elif output_format == "csv":
@@ -371,6 +390,10 @@ def run(
                         for phase, _, is_corr in dates["pending"]:
                             corr_str = " [Correction]" if is_corr else ""
                             output += f"    {phase.name}: Not completed{corr_str}\n"
+
+            # At the very end, so that it is not buried under the daily
+            # statistics of long simulations
+            output += "\n" + summary.to_text()
 
         # Save or display output
         if output_file:

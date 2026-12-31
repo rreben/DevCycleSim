@@ -6,7 +6,9 @@ from devcyclesim.src.process_step import ProcessStep, ReleasePolicy
 from devcyclesim.src.user_story import (
     Phase, UserStory, StoryStatus, is_forward
 )
-from devcyclesim.src.process_statistic import ProcessStatistic
+from devcyclesim.src.process_statistic import (
+    ProcessStatistic, SimulationSummary
+)
 
 
 @dataclass
@@ -371,6 +373,19 @@ class Process:
 
         for day in range(1, self.simulation_days + 1):
             self.process_day(day)
+
+    def get_all_stories(self) -> List[UserStory]:
+        """Returns all stories, wherever they currently are"""
+        stories = [*self.backlog, *self.finished_work]
+        for step in self._get_phase_step_mapping().values():
+            stories.extend(
+                [*step.input_queue, *step.work_in_progress, *step.done]
+            )
+        return stories
+
+    def get_summary(self) -> SimulationSummary:
+        """Returns effort, rework, defect age and duration of the run"""
+        return SimulationSummary.from_stories(self.get_all_stories())
 
     def get_statistics(self) -> "list[ProcessStatistic]":
         """
