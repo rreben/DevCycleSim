@@ -28,7 +28,18 @@ class StoryStatus(Enum):
 
 
 def is_forward(current: Phase, following: Phase) -> bool:
-    """Returns True if `following` comes after `current` in the process"""
+    """
+    Returns True if `following` comes after `current` in the process.
+
+    Tells normal progress (TEST -> ROLLOUT) from rework (TEST -> DEV after a
+    defect was found).
+
+    Why this matters: with batch release (waterfall), a gate holds finished
+    stories until their whole feature is ready. The gate used to hold every
+    story, even those that had to go back for rework. These then waited for
+    stories that had long moved on, and the simulation never finished. So the
+    gate must know in which direction a story leaves the phase.
+    """
     return PHASE_ORDER.index(following) > PHASE_ORDER.index(current)
 
 
