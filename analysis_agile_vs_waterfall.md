@@ -2,7 +2,7 @@
 
 Du hast absolut recht mit deiner Beobachtung: In der aktuellen Simulation zeigt sich der Vorteil von Agilität primär in der **Lead Time** (Durchlaufzeit), während die **Produktivität** (Durchsatz pro Ressource) oft gleich bleibt oder sogar sinkt, da im Wasserfall-Modell die Ressourcen durch die großen "Batches" (Losgrößen) ständig ausgelastet sind ("Resource Efficiency").
 
-Hier sind die Effekte, die in der Simulation wahrscheinlich fehlen oder nicht stark genug gewichtet sind, um die *wirtschaftliche* Überlegenheit von Agilität vollständig abzubilden:
+Hier sind die Effekte, die für die *wirtschaftliche* Überlegenheit von Agilität sprechen. Der erste ist inzwischen in der Simulation abgebildet, die übrigen fehlen noch:
 
 ## 1. Die Kosten von Rework (Feedback-Loops)
 Je länger ein Fehler unentdeckt bleibt, desto mühsamer wird die Korrektur, weil der Kontext verloren geht ("Was habe ich da damals programmiert?"). Große Batches lassen Fehler altern: Die Story wartet am Gate, bis der ganze Batch fertig ist, und erst danach findet der Test den Fehler.
@@ -61,7 +61,8 @@ Im Wasserfall werden am Ende (Phase "Test" oder "Rollout") alle Komponenten zusa
 *   **Im Modell:** Die Simulation behandelt jede Story isoliert. Es gibt keinen "Integrations-Aufwand", der mit der Menge der gleichzeitigen Änderungen wächst.
 
 ## Zusammenfassung
-Deine Simulation zeigt korrekt den **Flow-Efficiency** Vorteil von Agile (schnelle Lead Time).
-Dass die **Resource-Efficiency** (Produktivität) im Wasserfall höher wirkt, liegt daran, dass das Modell die "versteckten Kosten" von großen Batches (spätes Feedback, teure Bugs, Context Switching) noch nicht abbildet.
+Die Simulation zeigt den **Flow-Efficiency**-Vorteil von Agile (schnelle Lead Time). Seit späte Fehlerbehebung im Modell teurer ist als frühe, zeigt sie auch einen Vorteil bei der **Produktivität**: Für dieselbe Arbeit braucht ein Batch von 20 Storys im Basisfall 18 % mehr Aufwand als kontinuierlicher Fluss (Abschnitt 1).
 
-Um Agile auch bei der Produktivität gewinnen zu lassen, müsstest du modellieren, dass **späte Fehlerbehebung teurer ist** als frühe.
+Wie groß dieser Vorteil ist, hängt an den Annahmen. Je nach Fehlerrate, Alterszuschlag und Teambesetzung reicht er bei Batch 20 von wenigen Prozent bis über 60 %. Kosten alte Fehler nicht mehr als junge, verschwindet er ganz.
+
+Noch nicht abgebildet sind Cost of Delay, Context Switching und der Integrationsaufwand großer Batches (Abschnitte 2 bis 4). Context Switching und Integrationsaufwand dürften den Wasserfall zusätzlich Produktivität kosten. Cost of Delay betrifft dagegen den Wert der Lieferung, nicht den Aufwand.
