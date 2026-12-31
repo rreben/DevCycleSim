@@ -11,7 +11,8 @@
       },
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "dev"
       },
       {
         "phase": "dev",
@@ -19,7 +20,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -119,8 +121,7 @@
     "tasks": [
       {
         "phase": "spec",
-        "count": 1,
-        "defect_discovery_phase": "dev"
+        "count": 1
       },
       {
         "phase": "spec",
@@ -176,11 +177,13 @@
     "tasks": [
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "dev"
       },
       {
         "phase": "dev",
@@ -196,7 +199,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "test",
@@ -236,7 +240,8 @@
       },
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "dev"
       },
       {
         "phase": "dev",
@@ -244,11 +249,13 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -360,8 +367,7 @@
       },
       {
         "phase": "dev",
-        "count": 1,
-        "defect_discovery_phase": "test"
+        "count": 1
       },
       {
         "phase": "dev",
@@ -405,7 +411,8 @@
       },
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "dev",
@@ -433,7 +440,8 @@
       },
       {
         "phase": "test",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "test",
@@ -457,8 +465,7 @@
     "tasks": [
       {
         "phase": "spec",
-        "count": 1,
-        "defect_discovery_phase": "rollout"
+        "count": 1
       },
       {
         "phase": "spec",
@@ -530,7 +537,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -574,16 +582,17 @@
       },
       {
         "phase": "spec",
+        "count": 1
+      },
+      {
+        "phase": "dev",
         "count": 1,
-        "defect_discovery_phase": "rollout"
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
-        "count": 1
-      },
-      {
-        "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -635,8 +644,7 @@
       },
       {
         "phase": "dev",
-        "count": 1,
-        "defect_discovery_phase": "test"
+        "count": 1
       },
       {
         "phase": "dev",
@@ -800,20 +808,20 @@
       },
       {
         "phase": "spec",
+        "count": 1
+      },
+      {
+        "phase": "dev",
+        "count": 1
+      },
+      {
+        "phase": "dev",
+        "count": 1
+      },
+      {
+        "phase": "dev",
         "count": 1,
         "defect_discovery_phase": "test"
-      },
-      {
-        "phase": "dev",
-        "count": 1
-      },
-      {
-        "phase": "dev",
-        "count": 1
-      },
-      {
-        "phase": "dev",
-        "count": 1
       },
       {
         "phase": "dev",
@@ -873,7 +881,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "test",
@@ -913,7 +922,8 @@
       },
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "dev"
       },
       {
         "phase": "dev",
@@ -966,7 +976,8 @@
     "tasks": [
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "spec",
@@ -1022,8 +1033,7 @@
     "tasks": [
       {
         "phase": "spec",
-        "count": 1,
-        "defect_discovery_phase": "dev"
+        "count": 1
       },
       {
         "phase": "spec",
@@ -1079,7 +1089,8 @@
     "tasks": [
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "spec",
@@ -1091,7 +1102,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -1151,8 +1163,7 @@
       },
       {
         "phase": "dev",
-        "count": 1,
-        "defect_discovery_phase": "test"
+        "count": 1
       },
       {
         "phase": "dev",
@@ -1172,7 +1183,8 @@
       },
       {
         "phase": "test",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "rollout",
@@ -1196,8 +1208,7 @@
       },
       {
         "phase": "spec",
-        "count": 1,
-        "defect_discovery_phase": "dev"
+        "count": 1
       },
       {
         "phase": "dev",
@@ -1250,7 +1261,7 @@
       {
         "phase": "spec",
         "count": 1,
-        "defect_discovery_phase": "dev"
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "spec",
@@ -1262,7 +1273,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -1315,7 +1327,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -1367,7 +1380,8 @@
       },
       {
         "phase": "spec",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "dev"
       },
       {
         "phase": "dev",
@@ -1480,11 +1494,12 @@
       {
         "phase": "spec",
         "count": 1,
-        "defect_discovery_phase": "test"
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "dev",
@@ -1544,7 +1559,8 @@
       },
       {
         "phase": "dev",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "test"
       },
       {
         "phase": "dev",
@@ -1604,8 +1620,7 @@
       },
       {
         "phase": "dev",
-        "count": 1,
-        "defect_discovery_phase": "test"
+        "count": 1
       },
       {
         "phase": "dev",
@@ -1625,7 +1640,8 @@
       },
       {
         "phase": "test",
-        "count": 1
+        "count": 1,
+        "defect_discovery_phase": "rollout"
       },
       {
         "phase": "rollout",

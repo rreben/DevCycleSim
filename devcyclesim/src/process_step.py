@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 import numpy as np
-from devcyclesim.src.user_story import Phase, UserStory, StoryStatus
+from devcyclesim.src.user_story import (
+    Phase, UserStory, StoryStatus, is_forward
+)
 from typing import Optional, Dict, Set
 from enum import Enum
 
@@ -94,12 +96,12 @@ class ProcessStep:
         """
         Removes and returns the first user story from the done queue.
         
-        If release_policy is BATCH_FEATURE, it only returns a story if all
-        stories of the corresponding feature are in the done queue (or already released).
+        If release_policy is BATCH_FEATURE, stories wait until their whole
+        feature is ready, see _find_releasable_story().
 
         Returns:
-            Optional[UserStory]: The first story from the done queue or None
-            if the queue is empty
+            Optional[UserStory]: The first story that may leave the done
+            queue or None if there is none
         """
         if len(self.done) == 0:
             return None
@@ -111,66 +113,51 @@ class ProcessStep:
             return story
         
         elif self.release_policy == ReleasePolicy.BATCH_FEATURE:
-            # Batch behavior: find a story that belongs to a completed feature
-            
-            # 1. Identify stories in Done queue by feature
-            done_counts_by_feature = {}
-            for s in self.done:
-                fid = s.feature_id
-                done_counts_by_feature[fid] = done_counts_by_feature.get(fid, 0) + 1
-            
-            candidate_index = -1
-            
-            for i, story in enumerate(self.done):
-                fid = story.feature_id
-                
-                # Check if feature is already being released
-                if fid in self.released_features:
-                    candidate_index = i
-                    break
-                
-                # Check if feature is complete in Done queue
-                # We need the total count of stories for this feature
-                total_count = self.feature_story_counts.get(fid, 0)
-                
-                # If we don't know the total count, we assume it's 1 (safe fallback) or treat as continuous?
-                # Let's assume strict batching: if unknown, we might be stuck. 
-                # But Process should populate this. 
-                
-                current_done_count = done_counts_by_feature.get(fid, 0)
-                
-                if total_count > 0 and current_done_count >= total_count:
-                    # Feature is complete! Start releasing.
-                    self.released_features.add(fid)
-                    candidate_index = i
-                    break
-            
-            if candidate_index != -1:
-                story: UserStory = self.done[candidate_index] # type: ignore
-                # Remove specific element
-                self.done = np.delete(self.done, candidate_index)
-                
-                # Check if this was the last one for this feature in the done queue
-                # Re-check counts to see if we should remove from released_features
-                # Actually, if we just removed one, we are still releasing.
-                # We stop "released_features" status only when no more stories of that feature are in done?
-                # Or we keep it forever? simpler: keep it forever in this set is fine, 
-                # or remove it when count becomes 0.
-                
-                # Let's check remaining count
-                remaining_count = 0
-                for s in self.done:
-                    if s.feature_id == story.feature_id:
-                        remaining_count += 1
-                
-                if remaining_count == 0:
-                    self.released_features.remove(story.feature_id)
-                    
-                return story
-            
-            return None
-            
+            index = self._find_releasable_story()
+            if index is None:
+                return None
+            story: UserStory = self.done[index]  # type: ignore
+            self.done = np.delete(self.done, index)
+            return story
+
         return None
+
+    def _find_releasable_story(self) -> Optional[int]:
+        """
+        Finds the first story in the done queue that may pass the batch gate.
+
+        - Stories going back to an earlier phase for rework never wait. They
+          are not finished here either, so they don't count for the gate.
+        - The gate opens once all stories of the feature are ready to move on.
+          It then stays open for that feature: a story that passes again after
+          rework must not wait for stories that are long gone.
+
+        Returns:
+            Optional[int]: Index in the done queue or None
+        """
+        ready_by_feature: Dict[str, int] = {}
+        for i, story in enumerate(self.done):
+            if self._goes_back(story):
+                return i
+            fid = story.feature_id
+            ready_by_feature[fid] = ready_by_feature.get(fid, 0) + 1
+
+        for i, story in enumerate(self.done):
+            fid = story.feature_id
+            expected = self.feature_story_counts.get(fid, 0)
+            if ready_by_feature[fid] >= expected:
+                self.released_features.add(fid)
+            if fid in self.released_features:
+                return i
+
+        return None
+
+    def _goes_back(self, story: UserStory) -> bool:
+        """Checks whether the story returns to an earlier phase for rework"""
+        next_phase = story.current_phase
+        return next_phase is not None and not is_forward(
+            self.phase, next_phase
+        )
 
     def adjust_workload_to_capacity(self) -> None:
         """

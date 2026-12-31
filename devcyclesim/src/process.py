@@ -1,9 +1,11 @@
 from dataclasses import dataclass, field
-from typing import List, Dict
+from typing import List, Dict, Optional
 
 import numpy as np
 from devcyclesim.src.process_step import ProcessStep, ReleasePolicy
-from devcyclesim.src.user_story import Phase, UserStory, StoryStatus
+from devcyclesim.src.user_story import (
+    Phase, UserStory, StoryStatus, is_forward
+)
 from devcyclesim.src.process_statistic import ProcessStatistic
 
 
@@ -163,16 +165,7 @@ class Process:
         story.status = StoryStatus.PENDING
 
         # Determine if this is a step backwards in the process
-        phase_order = [
-            Phase.SPEC,
-            Phase.DEV,
-            Phase.TEST,
-            Phase.ROLLOUT
-        ]
-        current_idx = phase_order.index(current_step.phase)
-        next_idx = phase_order.index(target_step.phase)
-
-        if next_idx < current_idx:
+        if is_forward(target_step.phase, current_step.phase):
             # Moving backwards - prioritize with add_in_front
             target_step.add_in_front(story)
         else:
@@ -330,12 +323,20 @@ class Process:
         self.day_processing(day)
         self.end_of_day_processing(day)
 
-    def _calculate_feature_story_counts(self) -> Dict[str, int]:
+    def _calculate_feature_story_counts(
+        self, phase: Optional[Phase] = None
+    ) -> Dict[str, int]:
         """
-        Calculates the total number of stories per feature from the backlog.
+        Calculates the number of stories per feature from the backlog.
+
+        Args:
+            phase: If given, only count stories that move on from this phase.
+                Others would never arrive at its batch gate.
         """
         counts = {}
         for story in self.backlog:
+            if phase is not None and not story.leaves_forward(phase):
+                continue
             fid = story.feature_id
             counts[fid] = counts.get(fid, 0) + 1
         return counts
@@ -362,14 +363,11 @@ class Process:
         Starts the process simulation and runs it for the specified
         number of days.
         """
-        # Calculate feature counts before starting
-        feature_counts = self._calculate_feature_story_counts()
-        
-        # Propagate to all steps
-        self.spec_step.feature_story_counts = feature_counts
-        self.dev_step.feature_story_counts = feature_counts
-        self.test_step.feature_story_counts = feature_counts
-        self.rollout_step.feature_story_counts = feature_counts
+        # Tell each step how many stories its batch gate has to wait for
+        for phase, step in self._get_phase_step_mapping().items():
+            step.feature_story_counts = (
+                self._calculate_feature_story_counts(phase)
+            )
 
         for day in range(1, self.simulation_days + 1):
             self.process_day(day)

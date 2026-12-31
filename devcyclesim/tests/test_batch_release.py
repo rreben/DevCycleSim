@@ -1,7 +1,8 @@
+import numpy as np
 import pytest
 from devcyclesim.src.process import Process
 from devcyclesim.src.process_step import ReleasePolicy
-from devcyclesim.src.user_story import UserStory, Phase
+from devcyclesim.src.user_story import Phase, Task, UserStory
 
 def test_single_phase_batching_spec():
     """
@@ -131,3 +132,67 @@ def test_multi_phase_batching_spec_and_dev():
     assert stats4.dev_stats.done_count == 0
     assert stats4.test_stats.done_count == 3
     assert stats4.test_stats.work_in_progress_count == 0
+
+
+def _story(story_id, *phases, defect=None):
+    """Story with one task per given phase; defect = (task index, found in)"""
+    tasks = [Task(phase=phase) for phase in phases]
+    if defect:
+        tasks[defect[0]].defect_discovery_phase = defect[1]
+    return UserStory(
+        story_id, np.array(tasks, dtype=object), feature_id="FEATURE-A"
+    )
+
+
+def _run_waterfall(stories, days=60):
+    process = Process(simulation_days=days)
+    for story in stories:
+        process.add(story)
+    for phase in (Phase.SPEC, Phase.DEV, Phase.TEST):
+        process.set_step_release_policy(phase, ReleasePolicy.BATCH_FEATURE)
+    process.start()
+    return process
+
+
+ALL_PHASES = (Phase.SPEC, Phase.DEV, Phase.TEST, Phase.ROLLOUT)
+
+
+@pytest.mark.parametrize("origin, discovery", [
+    (origin, discovery)
+    for origin in range(3) for discovery in ALL_PHASES[origin + 1:]
+])
+def test_waterfall_with_defect_finishes(origin, discovery):
+    """Reworked stories must not wait for stories that already moved on."""
+    stories = [
+        _story("DEFECT", *ALL_PHASES, defect=(origin, discovery)),
+        _story("OK-1", *ALL_PHASES),
+        _story("OK-2", *ALL_PHASES),
+    ]
+    process = _run_waterfall(stories)
+    assert len(process.finished_work) == 3
+
+
+def test_gate_waits_for_story_in_rework():
+    """A story sent back from TEST is not finished there: the gate stays shut."""
+    stories = [
+        _story("DEFECT", *ALL_PHASES, defect=(1, Phase.TEST)),
+        _story("OK-1", *ALL_PHASES),
+        _story("OK-2", *ALL_PHASES),
+    ]
+    _run_waterfall(stories)
+
+    retest_day = max(
+        t.completed_on_day for t in stories[0].tasks
+        if t.phase == Phase.TEST and t.is_correction
+    )
+    for story in stories:
+        assert story.tasks[-1].phase == Phase.ROLLOUT
+        assert story.tasks[-1].completed_on_day > retest_day
+
+
+def test_gate_ignores_stories_that_skip_the_phase():
+    process = _run_waterfall([
+        _story("FULL", *ALL_PHASES),
+        _story("NO-DEV", Phase.SPEC, Phase.TEST, Phase.ROLLOUT),
+    ])
+    assert len(process.finished_work) == 2
