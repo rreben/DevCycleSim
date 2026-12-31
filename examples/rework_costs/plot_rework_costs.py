@@ -48,7 +48,7 @@ fig.text(0.012, 0.895, "Gleiche Arbeit (360 Personentage) und gleiche Fehler, "
          "Mittelwerte. Faktor = Mehraufwand je Phase und Tag "
          "Fehleralter.", color="#666666", fontsize=10)
 handles, labels = axes[0].get_legend_handles_labels()
-fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.005, 0.885), ncol=4,
-           frameon=False, labelcolor="#666666")
+fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.005, 0.885),
+           ncol=4, frameon=False, labelcolor="#666666")
 fig.tight_layout(rect=(0, 0, 1, 0.84))
 fig.savefig(sys.argv[2], dpi=200, facecolor="white")
