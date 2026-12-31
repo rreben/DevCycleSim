@@ -23,10 +23,16 @@ class RunCommand(click.Command):
 
 
 @click.command(cls=RunCommand)
-@click.option("-d", "--duration", default=14, help="Simulation duration in days")
+@click.option("-d", "--duration", default=14, show_default=True,
+              help="Simulation duration in days")
 @click.option(
     "-r", "--resource-plan", multiple=True,
-    help='Format: "start-end:spec,dev,test,rollout"'
+    help=(
+        'People per phase for a period of days. '
+        'Format: "start-end:spec,dev,test,rollout". '
+        'Example: "1-50:2,4,4,2". Can be used several times for different '
+        'periods. Days without a plan use 2,3,3,1.'
+    )
 )
 @click.option(
     "--resource-plans-file",
@@ -69,8 +75,12 @@ class RunCommand(click.Command):
     default=DEFAULT_REWORK_FACTOR,
     show_default=True,
     help=(
-        "Factor for rework cost calculation. "
-        "Cost = Base + (Age * Factor)."
+        "Extra days per correction phase for each day a defect stayed "
+        "undetected. Days per phase = 1 + age * factor, rounded to whole "
+        "days. With 0.05, a defect that is 20 days old takes 2 days per "
+        "phase instead of 1. With 0, age does not matter. The default is an "
+        "estimate, so compare several values. Only has an effect if stories "
+        "contain defects (defect_discovery_phase in the stories file)."
     )
 )
 @click.option(
@@ -81,7 +91,8 @@ class RunCommand(click.Command):
     help=(
         "Which correction phases get more expensive with the age of a "
         "defect: all of them, or only the phase of origin, where the "
-        "defect was made"
+        "defect was made. Like --rework-factor, only has an effect if "
+        "stories contain defects."
     )
 )
 def run(
