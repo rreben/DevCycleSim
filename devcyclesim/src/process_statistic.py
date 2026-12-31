@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
+from typing import List, Optional
+
 from devcyclesim.src.process_step import ProcessStep
-from devcyclesim.src.user_story import Phase
+from devcyclesim.src.user_story import Phase, TaskStatus, UserStory
 import numpy as np
 
 
@@ -37,6 +39,106 @@ class StepStatistic:
             done_count=step.count_done(),
             capacity=step.capacity
         )
+
+
+@dataclass
+class SimulationSummary:
+    """
+    Key figures of a whole simulation run.
+
+    Why this exists: the daily statistics show queues, not costs. Whether a
+    process is productive depends on the effort it takes to deliver the same
+    work. Total effort counts days actually worked, not idle capacity, so
+    waterfall and continuous flow can be compared even if idle people work on
+    something else in the meantime.
+
+    Args:
+        total_effort: Completed tasks, i.e. person days worked
+        rework_effort: Part of total_effort spent on corrections. Only counts
+            rework triggered by a defect_discovery_phase. Rework written into
+            a story as ordinary tasks cannot be told apart from normal work.
+        mean_defect_age: Mean days between making and finding a defect, or
+            None if no defect was found
+        duration: Last day on which work was done
+        finished_stories: Number of stories with all tasks completed
+        total_stories: Number of all stories
+    """
+    total_effort: int
+    rework_effort: int
+    mean_defect_age: Optional[float]
+    duration: int
+    finished_stories: int
+    total_stories: int
+
+    @classmethod
+    def from_stories(cls, stories: List[UserStory]) -> 'SimulationSummary':
+        """Creates the summary from all stories, finished or not"""
+        done = [
+            task for story in stories for task in story.tasks
+            if task.status == TaskStatus.DONE
+        ]
+        ages = [age for story in stories for age in story.defect_ages]
+        return cls(
+            total_effort=len(done),
+            rework_effort=sum(task.is_correction for task in done),
+            mean_defect_age=sum(ages) / len(ages) if ages else None,
+            duration=max((task.completed_on_day for task in done), default=0),
+            finished_stories=sum(
+                story.current_task is None for story in stories
+            ),
+            total_stories=len(stories)
+        )
+
+    @property
+    def rework_share(self) -> float:
+        """Share of the total effort that was spent on rework (0 to 1)"""
+        if self.total_effort == 0:
+            return 0.0
+        return self.rework_effort / self.total_effort
+
+    @property
+    def is_finished(self) -> bool:
+        """
+        Checks whether all stories were completed.
+
+        If not, effort and duration only cover a part of the work and must
+        not be compared with other runs.
+        """
+        return self.finished_stories == self.total_stories
+
+    def to_dict(self) -> dict:
+        """Returns the figures for JSON output"""
+        return {
+            "total_effort": self.total_effort,
+            "rework_effort": self.rework_effort,
+            "rework_share": self.rework_share,
+            "mean_defect_age": self.mean_defect_age,
+            "duration": self.duration,
+            "finished_stories": self.finished_stories,
+            "total_stories": self.total_stories
+        }
+
+    def to_text(self) -> str:
+        """Returns the figures as text block"""
+        age = (
+            "no defects found" if self.mean_defect_age is None
+            else f"{self.mean_defect_age:.1f} days"
+        )
+        lines = [
+            "Summary:",
+            f"  Total effort: {self.total_effort} person days",
+            f"  Rework: {self.rework_effort} person days "
+            f"({self.rework_share:.0%})",
+            f"  Mean defect age: {age}",
+            f"  Duration: {self.duration} days"
+        ]
+        if not self.is_finished:
+            lines.append(
+                f"  Not finished: only {self.finished_stories} of "
+                f"{self.total_stories} stories are done, so the figures "
+                "above are incomplete. Increase --duration."
+            )
+        return "\n".join(lines) + "\n"
 
 
 @dataclass

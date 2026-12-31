@@ -27,6 +27,36 @@ class StoryStatus(Enum):
     DONE = "done"
 
 
+class ReworkAging(Enum):
+    """
+    Which phases of a correction get more expensive with the defect's age.
+
+    Why there are two: that old defects cost more is an assumption, not a
+    measured law (see analysis_agile_vs_waterfall.md), and it drives how much
+    a waterfall process loses. Comparing both shows how much of the result
+    depends on it.
+
+    - ALL: everything gets harder after a long time, retesting included,
+      because everybody has to get back into the topic.
+    - ORIGIN: only the phase that made the defect gets more expensive, because
+      its author has to understand old work again. The phases after it only
+      repeat their normal work. This is the more cautious assumption.
+    """
+    ALL = "all"
+    ORIGIN = "origin"
+
+
+# Extra days per correction phase and day of defect age.
+#
+# Why 0.05: this is an estimate, not a measurement. It adds one day per
+# correction phase for every 20 days of age. The former default of 0.1 made a
+# correction phase more than six times as expensive on average when a whole
+# project (60 stories) went through the gates at once. That is too much for a
+# base value. Studies disagree on whether the effect exists at all, so results
+# should be shown for a range, e.g. 0 to 0.1.
+DEFAULT_REWORK_FACTOR = 0.05
+
+
 def is_forward(current: Phase, following: Phase) -> bool:
     """
     Returns True if `following` comes after `current` in the process.
@@ -82,7 +112,14 @@ class UserStory:
     
     # Configuration
     # rework_factor defines how much the rework effort increases with defect age (days since origin completion).
-    rework_factor: float = 0.1
+    rework_factor: float = DEFAULT_REWORK_FACTOR
+    # rework_aging defines which correction phases this increase applies to.
+    rework_aging: ReworkAging = ReworkAging.ALL
+
+    # Age in days of every defect at its discovery. Kept because the age is
+    # what makes rework expensive, and it cannot be recovered from the tasks
+    # later on: the defect marker is cleared when the defect is found.
+    defect_ages: List[int] = field(default_factory=list)
 
     def __post_init__(self):
         """Validates the input parameters"""
@@ -214,7 +251,14 @@ class UserStory:
             # Formula: effort = max(1, round(base + (age * factor)))
             # Base cost for a correction step is 1 day.
             base_cost = 1.0
-            effort_float = base_cost + (age * self.rework_factor)
+            # With ORIGIN, later phases only repeat their normal work, so
+            # they stay at the base cost however old the defect is.
+            ages = (
+                self.rework_aging == ReworkAging.ALL or phase == origin_phase
+            )
+            effort_float = base_cost
+            if ages:
+                effort_float += age * self.rework_factor
             effort_days = int(round(effort_float))
             effort_days = max(1, effort_days)
             
@@ -272,6 +316,8 @@ class UserStory:
                 # Trigger Rework!
                 correction_chain = self._calculate_correction_chain(past_task, current_day)
                 
+                self.defect_ages.append(current_day - past_task.completed_at)
+
                 # Consumed: Clear the defect trigger so it doesn't trigger again for the next task in the same phase
                 past_task.defect_discovery_phase = None 
                 
