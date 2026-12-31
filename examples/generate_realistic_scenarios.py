@@ -5,29 +5,23 @@ import random
 import argparse
 from typing import List, Dict, Optional
 
-# Constants for Defect Rates (as proposed/agreed)
-# Injection Rates
-RATE_SPEC_DEFECT = 0.15
-RATE_DEV_DEFECT = 0.25
-RATE_TEST_DEFECT = 0.05
+# Defect rates per TASK (= one day of work), not per story. Otherwise a feature
+# cut into many small stories would get more defects than the same feature cut
+# into few large ones.
+# Calibrated on the small story of example 10 (1 spec, 2 dev, 2 test tasks),
+# which gets 0.15 spec, 0.25 dev and 0.05 test defects on average.
+DEFECT_RATES = {
+    "spec": 0.15,
+    "dev": 0.125,
+    "test": 0.025,
+}
 
 # Discovery Latency Distributions
-# Spec Defect found in:
-SPEC_DEFECT_DISCOVERY = {
-    "dev": 0.40,
-    "test": 0.40,
-    "rollout": 0.20
-}
-
-# Dev Defect found in:
-DEV_DEFECT_DISCOVERY = {
-    "test": 0.80,
-    "rollout": 0.20
-}
-
-# Test Defect found in: (100% in Rollout)
-TEST_DEFECT_DISCOVERY = {
-    "rollout": 1.00
+# Defect made in phase X is found in:
+DEFECT_DISCOVERY = {
+    "spec": {"dev": 0.40, "test": 0.40, "rollout": 0.20},
+    "dev": {"test": 0.80, "rollout": 0.20},
+    "test": {"rollout": 1.00},
 }
 
 def get_weighted_choice(distribution: Dict[str, float]) -> str:
@@ -35,88 +29,71 @@ def get_weighted_choice(distribution: Dict[str, float]) -> str:
     weights = list(distribution.values())
     return random.choices(phases, weights=weights, k=1)[0]
 
-def generate_story(id: str, feature_id: str, arrival_day: int, size_profile: Dict[str, int]) -> Dict:
-    tasks = []
-    
-    # Create base tasks from size profile
-    # Order: spec, dev, test, rollout
-    for phase_name in ["spec", "dev", "test", "rollout"]:
-        count = size_profile.get(phase_name, 1)
-        
-        # We need to distribute defects onto specific ONE-DAY tasks within the phase count
-        # For simplicity, we'll attach defects to the LAST task of the phase logic-wise
-        # or randomly. Let's do random.
-        
-        phase_tasks = []
-        for _ in range(count):
-            phase_tasks.append({"phase": phase_name, "count": 1})
-            
-        tasks.extend(phase_tasks)
+def draw_defects(phase: str, num_tasks: int) -> List[Optional[str]]:
+    """
+    Draws for each task of a phase whether it carries a latent defect.
 
-    # Inject Defects
-    # We modify the 'phase_tasks' in place? No, we modify the `tasks` list.
-    # We need to find indices for phases.
-    
-    spec_indices = [i for i, t in enumerate(tasks) if t["phase"] == "spec"]
-    dev_indices = [i for i, t in enumerate(tasks) if t["phase"] == "dev"]
-    test_indices = [i for i, t in enumerate(tasks) if t["phase"] == "test"]
-    
-    # 1. Spec Defects
-    if random.random() < RATE_SPEC_DEFECT:
-        # Pick a random spec task to carry the defect
-        target_idx = random.choice(spec_indices)
-        discovery = get_weighted_choice(SPEC_DEFECT_DISCOVERY)
-        tasks[target_idx]["defect_discovery_phase"] = discovery
+    Returns the phase in which the defect is discovered, or None, per task.
+    """
+    return [
+        get_weighted_choice(DEFECT_DISCOVERY[phase])
+        if random.random() < DEFECT_RATES[phase] else None
+        for _ in range(num_tasks)
+    ]
 
-    # 2. Dev Defects
-    if random.random() < RATE_DEV_DEFECT:
-        target_idx = random.choice(dev_indices)
-        discovery = get_weighted_choice(DEV_DEFECT_DISCOVERY)
-        # Avoid overwriting if multiple defects hit same task (rare but possible)
-        # In this model, 1 task = 1 potential defect trigger.
-        # If we overwrite, it just means the "last" defect wins, which is acceptable for simple model
-        tasks[target_idx]["defect_discovery_phase"] = discovery
+def generate_feature(
+    feature_id: str,
+    num_stories: int,
+    size_profile: Dict[str, int]
+) -> List[Dict]:
+    """
+    Generates the stories of a feature.
 
-    # 3. Test Defects
-    if random.random() < RATE_TEST_DEFECT:
-        target_idx = random.choice(test_indices)
-        discovery = get_weighted_choice(TEST_DEFECT_DISCOVERY)
-        tasks[target_idx]["defect_discovery_phase"] = discovery
-
-    return {
-        "id": id,
-        "feature_id": feature_id,
-        "arrival_day": arrival_day,
-        "priority": 1,
-        "tasks": tasks
+    The defects are drawn for the work of the whole feature, before it is cut
+    into stories. With the same random state, the same amount of work gets
+    identical defects, no matter how large the stories are.
+    """
+    defects = {
+        phase: draw_defects(phase, num_stories * size_profile[phase])
+        for phase in DEFECT_RATES
     }
+
+    stories = []
+    for s in range(num_stories):
+        tasks = []
+        for phase, count in size_profile.items():
+            for i in range(s * count, (s + 1) * count):
+                task = {"phase": phase, "count": 1}
+                if phase in defects and defects[phase][i]:
+                    task["defect_discovery_phase"] = defects[phase][i]
+                tasks.append(task)
+
+        stories.append({
+            "id": f"{feature_id}-STORY-{s + 1:02d}",
+            "feature_id": feature_id,
+            "arrival_day": 1,
+            "priority": 1,
+            "tasks": tasks
+        })
+    return stories
 
 def generate_scenario(
     output_dir: str, 
     filename: str, 
     num_features: int, 
     stories_per_feature: int, 
-    size_profile: Dict[str, int]
+    size_profile: Dict[str, int],
+    seed: int
 ):
+    # Every scenario starts from the same seed, so that scenarios with the same
+    # total work get the same defects and differ only in story size.
+    random.seed(seed)
+
     all_stories = []
-    current_day = 1
-    
     for f in range(1, num_features + 1):
-        feature_id = f"FEATURE-{f}"
-        for s in range(1, stories_per_feature + 1):
-            story_id = f"{feature_id}-STORY-{s:02d}"
-            # Scatter arrival days slightly
-            arrival = current_day + random.randint(0, 2)
-            
-            story = generate_story(story_id, feature_id, arrival, size_profile)
-            all_stories.append(story)
-            
-            # Stagger arrivals slightly (e.g., 1 story every 2 days on average?)
-            # Or burst? Let's do batches.
-            # Flatten arrival for now: all at 1 for max contention? 
-            # Or staggered. Let's start all at 1 to see throughput purely.
-            # User example 6 starts all at 1. Let's do that.
-            all_stories[-1]["arrival_day"] = 1
+        all_stories.extend(
+            generate_feature(f"FEATURE-{f}", stories_per_feature, size_profile)
+        )
 
     if not os.path.exists(output_dir):
         os.makedirs(output_dir)
@@ -132,8 +109,6 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     
-    random.seed(args.seed)
-    
     # 1. Example 10: Small Stories (agile micro-tasks)
     # Profile: Spec 1, Dev 2, Test 2, Rollout 1 (Total 6)
     # 60 Stories (3 Features x 20 Stories)
@@ -142,7 +117,8 @@ def main():
         "small_stories.json",
         num_features=3,
         stories_per_feature=20,
-        size_profile={"spec": 1, "dev": 2, "test": 2, "rollout": 1}
+        size_profile={"spec": 1, "dev": 2, "test": 2, "rollout": 1},
+        seed=args.seed
     )
     
     # 2. Example 11: Large Stories (controlled comparison)
@@ -154,7 +130,8 @@ def main():
         "large_stories.json",
         num_features=3,
         stories_per_feature=10,
-        size_profile={"spec": 2, "dev": 4, "test": 4, "rollout": 2}
+        size_profile={"spec": 2, "dev": 4, "test": 4, "rollout": 2},
+        seed=args.seed
     )
 
 if __name__ == "__main__":

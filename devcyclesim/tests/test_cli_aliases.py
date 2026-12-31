@@ -96,3 +96,14 @@ def test_cli_aliases_output_file(tmp_path):
     with open(output_file, 'r') as f:
         content = f.read()
         assert "Simulation Results:" in content
+
+def test_cli_accepts_run_subcommand():
+    """
+    Test that the documented form `devcyclesim run ...` equals `devcyclesim ...`
+    """
+    args = ['-d', '5', '-g', '2', '--seed', '42', '--no-plot']
+    runner = CliRunner()
+    with_run = runner.invoke(run, ['run', *args])
+
+    assert with_run.exit_code == 0
+    assert with_run.output == runner.invoke(run, args).output

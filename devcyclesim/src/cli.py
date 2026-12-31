@@ -11,7 +11,16 @@ from devcyclesim.src.user_story import UserStory, Phase, Task
 from devcyclesim.src.visualization import plot_simulation_results
 
 
-@click.command()
+class RunCommand(click.Command):
+    """Accepts `devcyclesim run [OPTIONS]` as well as `devcyclesim [OPTIONS]`"""
+
+    def parse_args(self, ctx, args):
+        if args and args[0] == "run":
+            args = args[1:]
+        return super().parse_args(ctx, args)
+
+
+@click.command(cls=RunCommand)
 @click.option("-d", "--duration", default=14, help="Simulation duration in days")
 @click.option(
     "-r", "--resource-plan", multiple=True,

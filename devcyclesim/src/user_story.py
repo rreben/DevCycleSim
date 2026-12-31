@@ -11,6 +11,10 @@ class Phase(Enum):
     ROLLOUT = "rollout"
 
 
+# Order in which a story normally flows through the process
+PHASE_ORDER = [Phase.SPEC, Phase.DEV, Phase.TEST, Phase.ROLLOUT]
+
+
 class TaskStatus(Enum):
     OPEN = "open"
     DONE = "done"
@@ -21,6 +25,11 @@ class StoryStatus(Enum):
     IN_PROGRESS = "in_progress"
     PHASE_DONE = "phase_done"
     DONE = "done"
+
+
+def is_forward(current: Phase, following: Phase) -> bool:
+    """Returns True if `following` comes after `current` in the process"""
+    return PHASE_ORDER.index(following) > PHASE_ORDER.index(current)
 
 
 @dataclass
@@ -137,6 +146,19 @@ class UserStory:
         task = self.current_task
         return task.phase if task else None
 
+    def leaves_forward(self, phase: Phase) -> bool:
+        """
+        Checks whether the planned tasks ever take the story from the given
+        phase onwards: to a later phase or, after the last task, to completion.
+        """
+        phases = [task.phase for task in self.tasks]
+        for current, following in zip(phases, phases[1:] + [None]):
+            if current == phase and (
+                following is None or is_forward(current, following)
+            ):
+                return True
+        return False
+
     def _calculate_correction_chain(self, origin_task: Task, current_day: int) -> List[Task]:
         """
         Calculates the sequence of correction tasks needed when a defect is found.
@@ -153,12 +175,9 @@ class UserStory:
         if not discovery_phase:
              return []
 
-        # Define standard phase order
-        phase_order = [Phase.SPEC, Phase.DEV, Phase.TEST, Phase.ROLLOUT]
-        
         try:
-            start_idx = phase_order.index(origin_phase)
-            end_idx = phase_order.index(discovery_phase)
+            start_idx = PHASE_ORDER.index(origin_phase)
+            end_idx = PHASE_ORDER.index(discovery_phase)
         except ValueError:
             # Should not happen if phases are valid
             return []
@@ -166,7 +185,7 @@ class UserStory:
         # The chain includes all phases from origin up to (and including?) discovery?
         # Requirement: "Spec error found in Test: Chain [SPEC, DEV, TEST]"
         # So yes, inclusive.
-        correction_phases = phase_order[start_idx : end_idx + 1]
+        correction_phases = PHASE_ORDER[start_idx : end_idx + 1]
         
         # Calculate Age
         # "Code Rot" starts when the defective task was completed.

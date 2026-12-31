@@ -227,6 +227,8 @@ You can combine them. To simulate a strict Waterfall (Spec -> Dev -> Test -> Rol
 devcyclesim run ... --batch-phases spec,dev,test
 ```
 
+Rework is not held back by the gates: a story that is sent back to an earlier phase leaves immediately, and it passes a gate that its feature has already passed without waiting again. As long as a story is in rework, however, it is not finished, so gates its feature has not passed yet stay closed.
+
 This will likely increase Lead Time significantly compared to continuous flow, as work piles up (Inventory/WIP) before moving to the next stage in big chunks.
 
 ## Example 3
@@ -335,6 +337,17 @@ Result:
 
 This allows comparing the flow efficiency of smaller vs larger work items (Batch Size).
 
+## Examples 10 and 11 - Story Size with Defects
+
+Both examples contain the same work (3 features, 360 tasks), cut into 60 small stories (Example 10) or 30 large stories (Example 11). Defects are drawn per task, before the work is cut into stories. So both examples contain exactly the same defects and differ only in story size.
+
+```bash
+devcyclesim run --stories-file examples/example_10_small/small_stories.json --duration 150 --resource-plan "1-150:2,4,4,2"
+devcyclesim run --stories-file examples/example_11_large/large_stories.json --duration 150 --resource-plan "1-150:2,4,4,2"
+```
+
+Add `--batch-phases spec,dev,test` to compare with a waterfall process. To draw other defects, run `python examples/generate_realistic_scenarios.py --seed 7` (this overwrites both files).
+
 ## CLI Usage
 
 DevCycleSim provides a command-line interface (CLI) for running simulations. Here are the main options:
@@ -342,6 +355,8 @@ DevCycleSim provides a command-line interface (CLI) for running simulations. Her
 ```bash
 devcyclesim run [OPTIONS]
 ```
+
+The word `run` is optional.
 
 ### Options
 
@@ -357,6 +372,7 @@ devcyclesim run [OPTIONS]
 - `--plot`: Plot simulation results
 - `--highlight-feature TEXT`: Feature ID to highlight in the plot (e.g. "FEATURE-1")
 - `--batch-phases TEXT`: Comma-separated list of phases (spec,dev,test) to use Batch Release policy
+- `--rework-factor FLOAT`: How much rework grows per day of defect age (default: 0.1)
 
 There is also a ```--help```feature
 
