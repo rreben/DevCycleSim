@@ -348,7 +348,106 @@ devcyclesim run --stories-file examples/example_11_large/large_stories.json --du
 
 Add `--batch-phases spec,dev,test` to compare with a waterfall process. To draw other defects, run `python examples/generate_realistic_scenarios.py --seed 7` (this overwrites both files).
 
-How much more effort a waterfall process needs because defects are found late is estimated in [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German). To reproduce the numbers, run `python examples/rework_costs/rework_costs.py results.csv`.
+## The Cost of Rework
+
+The later a defect is found, the more expensive it can be to fix, because people have to get back into old work. This section explains which parameters control this and shows their effect in an example.
+
+### Where defects come from
+
+Defects are part of the stories file. A task with a `defect_discovery_phase` contains a hidden defect that is found when the story is worked on in that phase:
+
+```json
+{
+  "id": "STORY-01",
+  "feature_id": "FEATURE-1",
+  "tasks": [
+    {"phase": "spec"},
+    {"phase": "dev", "defect_discovery_phase": "test"},
+    {"phase": "dev"},
+    {"phase": "test", "count": 2},
+    {"phase": "rollout"}
+  ]
+}
+```
+
+Here the first development day produces a defect that is found on the first test day. The story then goes back and passes all phases from the origin of the defect to its discovery again, in this case development and testing. With `"count": 3`, each of the three tasks would contain a defect of its own.
+
+### How long the correction takes
+
+Each phase of the correction takes this many days, rounded to whole days:
+
+```
+1 + age of the defect * rework factor
+```
+
+The age is the number of days between making and finding the defect. Waiting times count, and this is why batches matter: a story that waits at a gate gets older, and so do its defects.
+
+| Parameter | What it controls | Effect |
+|---|---|---|
+| `defect_discovery_phase` (stories file) | Which tasks contain a defect and where it is found | More defects mean more rework. Defects found in a later phase are older and have to pass more phases again. |
+| `--batch-phases` | Which phases release their stories only when the whole feature is ready | Stories wait for each other, so defects get older before they are found. |
+| `feature_id` (stories file) | Which stories form a batch | The larger the batch, the longer the wait. Stories without a `feature_id` all belong to the same batch. |
+| `--rework-factor` (default 0.05) | How much each day of age adds to a correction phase | 0: old defects cost the same as new ones. 0.05: one extra day per phase for every 20 days of age. 0.1: one for every 10 days. |
+| `--rework-aging` (default `all`) | Which correction phases get more expensive | `all`: every phase, because everybody has to get back into the topic. `origin`: only the phase that made the defect; the phases after it take one day each. |
+
+For example, a development defect is found in testing after 40 days. The correction takes:
+
+| | `--rework-aging all` | `--rework-aging origin` |
+|---|---|---|
+| `--rework-factor 0` | 1 dev + 1 test = 2 days | 1 dev + 1 test = 2 days |
+| `--rework-factor 0.05` | 3 dev + 3 test = 6 days | 3 dev + 1 test = 4 days |
+| `--rework-factor 0.1` | 5 dev + 5 test = 10 days | 5 dev + 1 test = 6 days |
+
+Because of the rounding, a factor of 0.05 has no effect on defects younger than 10 days.
+
+### Example simulation
+
+We use the 60 small stories of Example 10. They belong to 3 features of 20 stories each and contain defects. First we simulate continuous flow:
+
+```bash
+devcyclesim run --no-plot --stories-file examples/example_10_small/small_stories.json --duration 150 --resource-plan "1-150:2,4,4,2"
+```
+
+The output ends with a summary:
+
+```
+Summary:
+  Total effort: 435 person days
+  Rework: 75 person days (17%)
+  Mean defect age: 3.1 days
+  Duration: 45 days
+```
+
+Now the same stories with the same defects in a waterfall process, in which each feature passes the gates as a whole:
+
+```bash
+devcyclesim run --no-plot --stories-file examples/example_10_small/small_stories.json --duration 150 --resource-plan "1-150:2,4,4,2" --batch-phases spec,dev,test
+```
+
+```
+Summary:
+  Total effort: 512 person days
+  Rework: 152 person days (30%)
+  Mean defect age: 18.6 days
+  Duration: 89 days
+```
+
+The stories themselves take 360 person days in both cases. In the waterfall process, defects are about 19 instead of 3 days old when they are found. This doubles the rework, and the total effort rises by 18 %. The effort only counts days actually worked, so idle time at the gates is not the reason.
+
+To see how much this depends on the parameters, add them to both commands:
+
+| Parameters | Effort with flow | Effort with waterfall | Difference |
+|---|---|---|---|
+| `--rework-factor 0` | 431 | 431 | none |
+| `--rework-factor 0.05 --rework-aging origin` | 432 | 463 | +7 % |
+| `--rework-factor 0.05` (default) | 435 | 512 | +18 % |
+| `--rework-factor 0.1` | 457 | 599 | +31 % |
+
+With factor 0, the waterfall process only takes longer (73 instead of 45 days) but needs no additional effort. So the extra effort comes only from the age of the defects.
+
+**Keep in mind:** the rework factor is an estimate, and studies disagree on whether old defects really cost more. Compare several values instead of relying on a single run. If the summary says "Not finished", increase `--duration` before you compare.
+
+This example is a single run. [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) contains averages of 200 runs with different batch sizes and defect rates. To reproduce them, run `python examples/rework_costs/rework_costs.py results.csv`.
 
 ## CLI Usage
 
@@ -374,8 +473,8 @@ The word `run` is optional.
 - `--plot`: Plot simulation results
 - `--highlight-feature TEXT`: Feature ID to highlight in the plot (e.g. "FEATURE-1")
 - `--batch-phases TEXT`: Comma-separated list of phases (spec,dev,test) to use Batch Release policy
-- `--rework-factor FLOAT`: How much rework grows per day of defect age (default: 0.05, i.e. one extra day per correction phase for every 20 days). This is an estimate, so compare a range such as 0 to 0.1
-- `--rework-aging [all|origin]`: Which correction phases get more expensive with the age of a defect: `all` (default) or only the phase of `origin`, where the defect was made
+- `--rework-factor FLOAT`: How much rework grows per day of defect age (default: 0.05, i.e. one extra day per correction phase for every 20 days). See [The Cost of Rework](#the-cost-of-rework)
+- `--rework-aging [all|origin]`: Which correction phases get more expensive with the age of a defect: `all` (default) or only the phase of `origin`, where the defect was made. See [The Cost of Rework](#the-cost-of-rework)
 
 There is also a ```--help```feature
 
@@ -487,7 +586,8 @@ Starting with the current version, DevCycleSim supports a flexible user story fo
   - `count`: How many times this phase is performed consecutively (e.g., 3 development days).
 - `arrival_day`: The day the story enters the process.
 - `priority`: Priority of the story.
-- `defect_discovery_phase`: (Optional) Can be set on a task to simulate a latent defect. Value is the phase name (e.g., `test`) where the defect originating in this task will be discovered. Discovering a defect triggers the insertion of rework tasks.
+- `defect_discovery_phase`: (Optional) Can be set on a task to simulate a latent defect. Value is the phase name (e.g., `test`) where the defect originating in this task will be discovered. Discovering a defect triggers the insertion of rework tasks. With a `count` above 1, each of these tasks contains a defect. See [The Cost of Rework](#the-cost-of-rework).
+- `feature_id`: (Optional) The feature the story belongs to. With `--batch-phases`, all stories of a feature pass the gates together.
 
 #### Flexible order for error and rework modeling
 
