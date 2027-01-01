@@ -60,6 +60,14 @@ class SimulationSummary:
         mean_defect_age: Mean days between making and finding a defect, or
             None if no defect was found
         duration: Last day on which work was done
+        mean_feature_delivery: Mean day on which a feature was delivered, i.e.
+            its last story was finished. None if no feature was delivered;
+            features that are not complete yet are left out.
+            Why this exists: effort does not show that a delivery comes too
+            late. The day is taken per feature and not per story, because
+            usually only a complete feature is of use to anybody. If all
+            features are worth the same, the difference between two runs is
+            the delay of the value (cost of delay) in days.
         finished_stories: Number of stories with all tasks completed
         total_stories: Number of all stories
     """
@@ -67,6 +75,7 @@ class SimulationSummary:
     rework_effort: int
     mean_defect_age: Optional[float]
     duration: int
+    mean_feature_delivery: Optional[float]
     finished_stories: int
     total_stories: int
 
@@ -78,16 +87,32 @@ class SimulationSummary:
             if task.status == TaskStatus.DONE
         ]
         ages = [age for story in stories for age in story.defect_ages]
+        deliveries = cls._feature_deliveries(stories)
         return cls(
             total_effort=len(done),
             rework_effort=sum(task.is_correction for task in done),
             mean_defect_age=sum(ages) / len(ages) if ages else None,
             duration=max((task.completed_on_day for task in done), default=0),
+            mean_feature_delivery=(
+                sum(deliveries) / len(deliveries) if deliveries else None
+            ),
             finished_stories=sum(
                 story.current_task is None for story in stories
             ),
             total_stories=len(stories)
         )
+
+    @staticmethod
+    def _feature_deliveries(stories: List[UserStory]) -> List[int]:
+        """Returns the day of delivery of each completely finished feature"""
+        features: dict[str, List[UserStory]] = {}
+        for story in stories:
+            features.setdefault(story.feature_id, []).append(story)
+        return [
+            max(story.tasks[-1].completed_on_day for story in members)
+            for members in features.values()
+            if all(story.current_task is None for story in members)
+        ]
 
     @property
     def rework_share(self) -> float:
@@ -114,6 +139,7 @@ class SimulationSummary:
             "rework_share": self.rework_share,
             "mean_defect_age": self.mean_defect_age,
             "duration": self.duration,
+            "mean_feature_delivery": self.mean_feature_delivery,
             "finished_stories": self.finished_stories,
             "total_stories": self.total_stories
         }
@@ -124,13 +150,18 @@ class SimulationSummary:
             "no defects found" if self.mean_defect_age is None
             else f"{self.mean_defect_age:.1f} days"
         )
+        delivery = (
+            "no feature finished" if self.mean_feature_delivery is None
+            else f"day {self.mean_feature_delivery:.1f}"
+        )
         lines = [
             "Summary:",
             f"  Total effort: {self.total_effort} person days",
             f"  Rework: {self.rework_effort} person days "
             f"({self.rework_share:.0%})",
             f"  Mean defect age: {age}",
-            f"  Duration: {self.duration} days"
+            f"  Duration: {self.duration} days",
+            f"  Mean feature delivery: {delivery}"
         ]
         if not self.is_finished:
             lines.append(

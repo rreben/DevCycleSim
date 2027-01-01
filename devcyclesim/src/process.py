@@ -384,7 +384,7 @@ class Process:
         return stories
 
     def get_summary(self) -> SimulationSummary:
-        """Returns effort, rework, defect age and duration of the run"""
+        """Returns effort, rework, defect age, duration and delivery day"""
         return SimulationSummary.from_stories(self.get_all_stories())
 
     def get_statistics(self) -> "list[ProcessStatistic]":
