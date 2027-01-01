@@ -636,49 +636,29 @@ Text output ends with a summary: total effort in person days, the share spent on
 
 #### User Stories (stories.json)
 
+Each story lists its work as tasks, in the order in which they are done:
+
 ```json
 [
   {
     "id": "STORY-1",
-    "spec": 2,
-    "dev": 5,
-    "test": 3,
-    "rollout": 1,
-    "arrival_day": 1,
-    "priority": 1
-  },
-  {
-    "id": "STORY-2",
-    "spec": 3,
-    "dev": 8,
-    "test": 4,
-    "rollout": 2,
-    "arrival_day": 1,
-    "priority": 1
-  }
-]
-```
-
-### New User Story JSON Format
-
-Starting with the current version, DevCycleSim supports a flexible user story format that explicitly lists the tasks of a user story as an array of phases and counts. This enables not only classic linear workflows, but also the modeling of errors and rework by allowing tasks to appear multiple times and in any order.
-
-#### Example of the new format
-
-```json
-[
-  {
-    "id": "STORY-01",
+    "feature_id": "FEATURE-1",
     "tasks": [
       {"phase": "spec", "count": 2},
       {"phase": "dev", "count": 3},
       {"phase": "test", "count": 2},
-      {"phase": "dev", "count": 1},
-      {"phase": "test", "count": 1},
       {"phase": "rollout", "count": 1}
-    ],
-    "arrival_day": 1,
-    "priority": 1
+    ]
+  },
+  {
+    "id": "STORY-2",
+    "feature_id": "FEATURE-1",
+    "tasks": [
+      {"phase": "spec"},
+      {"phase": "dev", "count": 2, "defect_discovery_phase": "test"},
+      {"phase": "test"},
+      {"phase": "rollout"}
+    ]
   }
 ]
 ```
@@ -688,15 +668,16 @@ Starting with the current version, DevCycleSim supports a flexible user story fo
 - `id`: Unique identifier for the user story.
 - `tasks`: List of task objects. Each object contains:
   - `phase`: Name of the phase (`spec`, `dev`, `test`, `rollout`).
-  - `count`: How many times this phase is performed consecutively (e.g., 3 development days).
-- `arrival_day`: The day the story enters the process.
-- `priority`: Priority of the story.
-- `defect_discovery_phase`: (Optional) Can be set on a task to simulate a latent defect. Value is the phase name (e.g., `test`) where the defect originating in this task will be discovered. Discovering a defect triggers the insertion of rework tasks. With a `count` above 1, each of these tasks contains a defect. See [The Cost of Rework](#the-cost-of-rework).
-- `feature_id`: (Optional) The feature the story belongs to. With `--batch-phases`, all stories of a feature pass the gates together.
+  - `count`: (Optional, default 1) How many days this phase takes in a row (e.g., 3 development days).
+  - `defect_discovery_phase`: (Optional) Gives the task a latent defect. Value is the phase name (e.g., `test`) where the defect will be discovered. Discovering a defect triggers the insertion of rework tasks. With a `count` above 1, each of these tasks contains a defect. See [The Cost of Rework](#the-cost-of-rework).
+- `feature_id`: (Optional) The feature the story belongs to. With `--batch-phases`, all stories of a feature pass the gates together. Stories without a `feature_id` all belong to the same feature.
+- `arrival_day` and `priority`: (Optional, default 1) Are read and have to be positive, but **currently have no effect** on the simulation. All stories are available from day 1 and are started in the order in which they appear in the file. To prefer a story, move it up in the file.
+
+**Old format:** Earlier versions described a story with one number per phase (`"spec": 2, "dev": 5, ...`). This format is no longer supported. Stories without `tasks` are skipped with a warning.
 
 #### Flexible order for error and rework modeling
 
-Unlike the old format, where each phase appeared only once and in a fixed order, the new format allows arbitrary and repeated phases. For example, after a test phase, another development and test phase can follow to realistically model bug fixes and rework:
+Phases may appear several times and in any order. For example, after a test phase, another development and test phase can follow to realistically model bug fixes and rework:
 
 ```json
 "tasks": [
@@ -857,8 +838,7 @@ A UserStory represents a unit of work that flows through the process.
 
 - `story_id`: Unique identifier
 - `tasks`: Array of tasks representing work in different phases
-- `arrival_day`: Day when the story enters the process
-- `priority`: Priority of the story
+- `arrival_day`, `priority`: Stored, but currently without effect on the simulation
 - `status`: Current status (PENDING, IN_PROGRESS, PHASE_DONE, DONE)
 - `current_task_index`: Index of the current task
 
