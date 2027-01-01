@@ -32,6 +32,13 @@ You run the simulation via a CLI tool (devcyclesim), providing it with:
 **User Stories:** A JSON file defining the work items and their size (effort required in each phase).
 Resource Plan: A configuration of how many people are working in each phase.
 
+**Waterfall vs. Flow:** Ready-made analyses show what large batches cost compared to continuous flow:
+
+* [The Cost of Rework](#the-cost-of-rework): extra effort, because defects are found later
+* [The Cost of Delay](#the-cost-of-delay): lost benefit and missed deadlines, because features are delivered later
+
+The results and their limits are discussed in [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German).
+
 **Duration:** How many "simulation days" to run.
 The output (CSV, JSON, or Text) shows you exactly where stories are stuck, how long they take to complete, and how utilized your team is throughout the project.
 
@@ -449,7 +456,101 @@ With factor 0, the waterfall process only takes longer (73 instead of 45 days) b
 
 **Keep in mind:** the rework factor is an estimate, and studies disagree on whether old defects really cost more. Compare several values instead of relying on a single run. If the summary says "Not finished", increase `--duration` before you compare.
 
-This example is a single run. [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) contains averages of 200 runs with different batch sizes and defect rates. To reproduce them, run `python examples/rework_costs/rework_costs.py results.csv`. Section 2 of the analysis shows what the later delivery costs; its numbers come from `python examples/cost_of_delay/cost_of_delay.py results.csv`.
+This example is a single run. [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) contains averages of 200 runs with different batch sizes and defect rates. To reproduce them:
+
+```bash
+python examples/rework_costs/rework_costs.py results.csv
+python examples/rework_costs/plot_rework_costs.py results.csv chart.png
+```
+
+The first command prints a table and saves the single runs in `results.csv`. With `--runs` you choose how many runs each variant gets, each with other defects (default: 200). The second command draws the chart.
+
+## The Cost of Delay
+
+Large batches do not only cause more rework, they also deliver later. What a delay costs depends on the project:
+
+- **Return project:** every finished feature brings a benefit from then on. Each day of delay costs the benefit of that day.
+- **Regulatory project:** everything has to be finished by a deadline. Being earlier has no value, being later is a problem.
+
+### Delivery day in a single run
+
+The summary of each simulation contains the line `Mean feature delivery`. This is the average day on which the features were delivered. A feature counts as delivered when its last story is finished, because a single story is rarely of use on its own. It needs no option, but the stories need a `feature_id`, otherwise they all count as one feature.
+
+The two runs of Example 10 [above](#example-simulation) show the delay:
+
+| Example 10 | Mean feature delivery | Duration |
+|---|---|---|
+| Flow | day 36.7 | 45 days |
+| Waterfall | day 85.3 | 89 days |
+
+On average, the waterfall process delivers each feature about 49 working days later.
+
+### Comparing both kinds of projects
+
+The script `cost_of_delay.py` compares continuous flow with batches of 10, 20 and 60 stories and turns the delay into costs. It simulates 60 stories in 3 features, 200 times with different defects:
+
+```bash
+python examples/cost_of_delay/cost_of_delay.py results.csv
+python examples/cost_of_delay/plot_cost_of_delay.py results.csv chart.png
+```
+
+The first command prints the tables below and saves the single runs in `results.csv`. The second one draws the chart.
+
+| Option | What it controls | Default |
+|---|---|---|
+| `output` (required) | CSV file for the single runs | |
+| `--payback-years` | Return project: years until the benefit has paid back the planned effort of 360 person days. Fewer years mean a higher benefit per day, so a delay costs more. | 3 |
+| `--deadline` | Regulatory project: working day by which everything has to be finished | 90 |
+| `--runs` | Runs per variant. More runs give more stable numbers but take longer. | 200 |
+
+These are options of the script, not of `devcyclesim run`. For example, for a project that pays back in 1.5 years or has to be finished by day 60:
+
+```bash
+python examples/cost_of_delay/cost_of_delay.py results.csv --payback-years 1.5 --deadline 60
+```
+
+### Reading the output
+
+The script prints all variants: a fixed team (2,4,4,2) and a flexible team in which everybody can do every job, each with rework factors 0, 0.05 and 0.1. This is the part for the fixed team and the default factor 0.05.
+
+**Return project** (delay in days, effort and lost benefit in person days, compared to flow):
+
+```
+team     factor batch | delivery  delay | extra effort |     2y    3y*     5y    10y | delay if each story has a benefit
+fixed      0.05     1 |     33.5   +0.0 |         +0.0 |    0.0    0.0    0.0    0.0 | +0.0
+fixed      0.05    10 |     60.1  +26.6 |        +39.7 |   19.2   12.8    7.7    3.8 | +21.3
+fixed      0.05    20 |     81.6  +48.1 |        +77.6 |   34.6   23.1   13.8    6.9 | +40.8
+fixed      0.05    60 |    153.3 +119.7 |       +165.9 |   86.2   57.5   34.5   17.2 | +102.3
+```
+
+With batches of 20 stories, features are delivered 48 days later. With a payback time of 3 years (marked with `*`), this costs a benefit worth 23 person days:
+
+```
+lost benefit = planned effort / payback years * delay / 250 working days per year
+             = 360 / 3 * 48.1 / 250 = 23.1 person days
+```
+
+The extra effort for rework is higher, 78 person days. The last column shows the delay if every single story already had a benefit.
+
+**Regulatory project** (day on which everything is finished):
+
+```
+team     factor batch | median  95% safe | in time for day 90
+fixed      0.05     1 |     44        49 | 100%
+fixed      0.05    10 |     70        80 | 100%
+fixed      0.05    20 |     91       107 | 46%
+fixed      0.05    60 |    159       178 | 0%
+```
+
+`95% safe` is the first day by which at least 95 % of the runs are finished, i.e. 190 of 200. It is counted, not calculated from an assumed distribution. `in time` is the share of runs that meet the deadline.
+
+**Keep in mind:**
+
+- Only the defects are random in the simulation. Real projects also have wrong estimates, sick leave and changing requirements, so they need a larger reserve than `95% safe`.
+- The payback time is an assumption. Compare several values.
+- The composition of the team matters most. In a flexible team, the delay with batches of 20 stories shrinks from 48 to 11 days.
+
+Section 2 of [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) discusses the results in detail.
 
 ## CLI Usage
 
@@ -463,24 +564,26 @@ The word `run` is optional.
 
 ### Options
 
-- `--duration INTEGER`: Simulation duration in days (default: 14)
-- `--resource-plan TEXT`: Format: "start-end:spec,dev,test,rollout" (can be used multiple times)
+- `-d`, `--duration INTEGER`: Simulation duration in days (default: 14)
+- `-r`, `--resource-plan TEXT`: People per phase for a period of days. Format: "start-end:spec,dev,test,rollout" (can be used multiple times). Days without a plan use 2,3,3,1
 - `--resource-plans-file FILE`: JSON file with resource plans
-- `--stories-file FILE`: JSON file with user stories
-- `--generate-stories INTEGER`: Number of stories to generate
+- `-s`, `--stories-file FILE`: JSON file with user stories
+- `-g`, `--generate-stories INTEGER`: Number of stories to generate
 - `--seed INTEGER`: Random seed for reproducible results
-- `--output-format [text|json|csv]`: Output format (default: text)
-- `--output-file FILE`: Output file (default: stdout)
-- `--verbose`: Detailed output
-- `--plot`: Plot simulation results
+- `-t`, `--output-format [text|json|csv]`: Output format (default: text)
+- `-o`, `--output-file FILE`: Output file (default: stdout)
+- `-v`, `--verbose`: Detailed output
+- `-p`, `--plot / --no-plot`: Plot simulation results (default: on). Use `--no-plot` if you only need the numbers
 - `--highlight-feature TEXT`: Feature ID to highlight in the plot (e.g. "FEATURE-1")
-- `--batch-phases TEXT`: Comma-separated list of phases (spec,dev,test) to use Batch Release policy
+- `--batch-phases TEXT`: Comma-separated list of phases (spec,dev,test) that release their stories only when the whole feature is ready. See [Batching vs. Continuous Flow](#batching-vs-continuous-flow)
 - `--rework-factor FLOAT`: How much rework grows per day of defect age (default: 0.05, i.e. one extra day per correction phase for every 20 days). See [The Cost of Rework](#the-cost-of-rework)
 - `--rework-aging [all|origin]`: Which correction phases get more expensive with the age of a defect: `all` (default) or only the phase of `origin`, where the defect was made. See [The Cost of Rework](#the-cost-of-rework)
 
 There is also a ```--help```feature
 
-Text output ends with a summary: total effort in person days, the share spent on rework, the mean age of defects when they are found, the duration, and the mean day on which a feature was delivered. A feature counts as delivered when its last story is finished; incomplete features are left out. JSON output contains the same figures under `summary`. Only rework triggered by a `defect_discovery_phase` counts as rework there; rework written into a story as ordinary tasks counts as normal work.
+The analysis scripts in `examples/rework_costs/` and `examples/cost_of_delay/` have options of their own, such as `--payback-years` and `--deadline`. They are described in [The Cost of Rework](#the-cost-of-rework) and [The Cost of Delay](#comparing-both-kinds-of-projects).
+
+Text output ends with a summary: total effort in person days, the share spent on rework, the mean age of defects when they are found, the duration, and the mean day on which a feature was delivered. A feature counts as delivered when its last story is finished; incomplete features are left out. See [The Cost of Delay](#the-cost-of-delay). JSON output contains the same figures under `summary`. Only rework triggered by a `defect_discovery_phase` counts as rework there; rework written into a story as ordinary tasks counts as normal work.
 
 ### Examples
 
@@ -533,49 +636,29 @@ Text output ends with a summary: total effort in person days, the share spent on
 
 #### User Stories (stories.json)
 
+Each story lists its work as tasks, in the order in which they are done:
+
 ```json
 [
   {
     "id": "STORY-1",
-    "spec": 2,
-    "dev": 5,
-    "test": 3,
-    "rollout": 1,
-    "arrival_day": 1,
-    "priority": 1
-  },
-  {
-    "id": "STORY-2",
-    "spec": 3,
-    "dev": 8,
-    "test": 4,
-    "rollout": 2,
-    "arrival_day": 1,
-    "priority": 1
-  }
-]
-```
-
-### New User Story JSON Format
-
-Starting with the current version, DevCycleSim supports a flexible user story format that explicitly lists the tasks of a user story as an array of phases and counts. This enables not only classic linear workflows, but also the modeling of errors and rework by allowing tasks to appear multiple times and in any order.
-
-#### Example of the new format
-
-```json
-[
-  {
-    "id": "STORY-01",
+    "feature_id": "FEATURE-1",
     "tasks": [
       {"phase": "spec", "count": 2},
       {"phase": "dev", "count": 3},
       {"phase": "test", "count": 2},
-      {"phase": "dev", "count": 1},
-      {"phase": "test", "count": 1},
       {"phase": "rollout", "count": 1}
-    ],
-    "arrival_day": 1,
-    "priority": 1
+    ]
+  },
+  {
+    "id": "STORY-2",
+    "feature_id": "FEATURE-1",
+    "tasks": [
+      {"phase": "spec"},
+      {"phase": "dev", "count": 2, "defect_discovery_phase": "test"},
+      {"phase": "test"},
+      {"phase": "rollout"}
+    ]
   }
 ]
 ```
@@ -585,15 +668,16 @@ Starting with the current version, DevCycleSim supports a flexible user story fo
 - `id`: Unique identifier for the user story.
 - `tasks`: List of task objects. Each object contains:
   - `phase`: Name of the phase (`spec`, `dev`, `test`, `rollout`).
-  - `count`: How many times this phase is performed consecutively (e.g., 3 development days).
-- `arrival_day`: The day the story enters the process.
-- `priority`: Priority of the story.
-- `defect_discovery_phase`: (Optional) Can be set on a task to simulate a latent defect. Value is the phase name (e.g., `test`) where the defect originating in this task will be discovered. Discovering a defect triggers the insertion of rework tasks. With a `count` above 1, each of these tasks contains a defect. See [The Cost of Rework](#the-cost-of-rework).
-- `feature_id`: (Optional) The feature the story belongs to. With `--batch-phases`, all stories of a feature pass the gates together.
+  - `count`: (Optional, default 1) How many days this phase takes in a row (e.g., 3 development days).
+  - `defect_discovery_phase`: (Optional) Gives the task a latent defect. Value is the phase name (e.g., `test`) where the defect will be discovered. Discovering a defect triggers the insertion of rework tasks. With a `count` above 1, each of these tasks contains a defect. See [The Cost of Rework](#the-cost-of-rework).
+- `feature_id`: (Optional) The feature the story belongs to. With `--batch-phases`, all stories of a feature pass the gates together. Stories without a `feature_id` all belong to the same feature.
+- `arrival_day` and `priority`: (Optional, default 1) Are read and have to be positive, but **currently have no effect** on the simulation. All stories are available from day 1 and are started in the order in which they appear in the file. To prefer a story, move it up in the file.
+
+**Old format:** Earlier versions described a story with one number per phase (`"spec": 2, "dev": 5, ...`). This format is no longer supported. Stories without `tasks` are skipped with a warning.
 
 #### Flexible order for error and rework modeling
 
-Unlike the old format, where each phase appeared only once and in a fixed order, the new format allows arbitrary and repeated phases. For example, after a test phase, another development and test phase can follow to realistically model bug fixes and rework:
+Phases may appear several times and in any order. For example, after a test phase, another development and test phase can follow to realistically model bug fixes and rework:
 
 ```json
 "tasks": [
@@ -754,8 +838,7 @@ A UserStory represents a unit of work that flows through the process.
 
 - `story_id`: Unique identifier
 - `tasks`: Array of tasks representing work in different phases
-- `arrival_day`: Day when the story enters the process
-- `priority`: Priority of the story
+- `arrival_day`, `priority`: Stored, but currently without effect on the simulation
 - `status`: Current status (PENDING, IN_PROGRESS, PHASE_DONE, DONE)
 - `current_task_index`: Index of the current task
 

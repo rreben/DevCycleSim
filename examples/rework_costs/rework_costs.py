@@ -169,7 +169,10 @@ def print_results(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("output", help="CSV file for the single runs")
-    parser.add_argument("--runs", type=int, default=200)
+    parser.add_argument(
+        "--runs", type=int, default=200,
+        help="runs per variant, each with other defects (default: "
+             "%(default)s)")
     args = parser.parse_args()
 
     with Pool() as pool:

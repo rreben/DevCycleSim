@@ -130,7 +130,10 @@ def print_results(rows, payback_years, deadline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("output", help="CSV file for the single runs")
-    parser.add_argument("--runs", type=int, default=200)
+    parser.add_argument(
+        "--runs", type=int, default=200,
+        help="runs per variant, each with other defects (default: "
+             "%(default)s)")
     parser.add_argument(
         "--payback-years", type=float, default=PAYBACK_YEARS,
         help="return project: years until the benefit has paid back the "
