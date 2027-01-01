@@ -2,7 +2,7 @@
 
 Du hast absolut recht mit deiner Beobachtung: In der aktuellen Simulation zeigt sich der Vorteil von Agilität primär in der **Lead Time** (Durchlaufzeit), während die **Produktivität** (Durchsatz pro Ressource) oft gleich bleibt oder sogar sinkt, da im Wasserfall-Modell die Ressourcen durch die großen "Batches" (Losgrößen) ständig ausgelastet sind ("Resource Efficiency").
 
-Hier sind die Effekte, die für die *wirtschaftliche* Überlegenheit von Agilität sprechen. Der erste ist inzwischen in der Simulation abgebildet, die übrigen fehlen noch:
+Hier sind die Effekte, die für die *wirtschaftliche* Überlegenheit von Agilität sprechen. Die ersten beiden sind inzwischen in der Simulation abgebildet, die übrigen fehlen noch:
 
 ## 1. Die Kosten von Rework (Feedback-Loops)
 Je länger ein Fehler unentdeckt bleibt, desto mühsamer wird die Korrektur, weil der Kontext verloren geht ("Was habe ich da damals programmiert?"). Große Batches lassen Fehler altern: Die Story wartet am Gate, bis der ganze Batch fertig ist, und erst danach findet der Test den Fehler.
@@ -43,10 +43,50 @@ python examples/rework_costs/plot_rework_costs.py results.csv images/Rework_cost
 ```
 
 ## 2. Cost of Delay (Wert der Geschwindigkeit)
-Die Simulation misst "Produktivität" als "erledigte Tasks pro Zeit". Das ist eine rein technische Sicht ("Output").
-*   **Agile Sicht (Outcome):** 10 Features, die heute geliefert werden, sind wertvoller als 10 Features, die in 6 Monaten geliefert werden.
-*   Wenn du Features früher lieferst, kannst du früher Umsatz generieren oder Feedback einholen.
-*   **Missing Link:** Die Simulation gewichtet alle Storys gleich. Wenn man den "Business Value" über die Zeit integrieren würde, wäre Agile weit vorne, auch wenn die Entwickler zwischendurch mal "Leerlauf" haben.
+Aufwand allein sagt nicht, ob eine Lieferung zu spät kommt. Was eine Verspätung kostet, hängt von der Art des Projekts ab:
+*   **Ertragsprojekt:** Jedes fertige Feature bringt ab seiner Fertigstellung Nutzen. Jeder Tag Verspätung kostet den Nutzen dieses Tages.
+*   **Regulatorisches Projekt:** Es zählt nur, dass zum Termin alles fertig ist. Früher fertig zu sein bringt keinen Mehrwert.
+
+**Im Modell:** Die Zusammenfassung am Ende jedes Laufs nennt den mittleren Liefertag der Features (`Mean feature delivery`). Ein Feature gilt als geliefert, wenn seine letzte Story fertig ist, denn eine einzelne Story bringt meist noch keinen Nutzen.
+
+**Das Experiment:** Storys, Fehler, Team und Batches sind dieselben wie in Abschnitt 1 (Rework-Faktor 0,05, je 200 Läufe). Die 60 Storys gehören zu drei Features mit je 20 Storys, die nacheinander bearbeitet werden.
+
+![Lieferung nach Batchgröße](images/Cost_of_delay.png)
+
+### Ertragsprojekt
+Der Nutzen ist als **Amortisationsdauer** angegeben: Nach so vielen Jahren hat das fertige Projekt den geplanten Aufwand von 360 PT wieder eingebracht. Der Standard sind 3 Jahre, gerechnet mit 250 Arbeitstagen pro Jahr. Die Bezugsgröße ist der Aufwand ohne Rework, sonst würde Mehraufwand als Mehrwert zählen. Alle Werte sind Nachteile gegenüber dem Fluss:
+
+| | Verspätung | Entgangener Nutzen, 2 Jahre | **3 Jahre** | 5 Jahre | 10 Jahre | Zum Vergleich: Mehraufwand durch Rework |
+|---|---|---|---|---|---|---|
+| Batch 10 | 27 Tage | 19 PT | **13 PT** | 8 PT | 4 PT | 40 PT |
+| Batch 20 | 48 Tage | 35 PT | **23 PT** | 14 PT | 7 PT | 78 PT |
+| Batch 60 | 120 Tage | 86 PT | **57 PT** | 34 PT | 17 PT | 166 PT |
+
+Bei 3 Jahren kostet die Verspätung rund ein Drittel dessen, was der Rework kostet. Gleichauf lägen beide erst, wenn sich das Projekt in etwa einem Jahr amortisiert. Kosten alte Fehler nicht mehr als junge (Faktor 0), entfällt der Mehraufwand. Bei Batch 20 bleiben dann 36 Tage Verspätung und 17 PT entgangener Nutzen.
+
+### Regulatorisches Projekt
+
+| | Alles fertig (Median) | Zu 95 % sicher fertig | Termin an Tag 90 gehalten |
+|---|---|---|---|
+| Fluss | Tag 44 | Tag 49 | 100 % |
+| Batch 10 | Tag 70 | Tag 80 | 100 % |
+| Batch 20 | Tag 91 | Tag 107 | 46 % |
+| Batch 60 | Tag 159 | Tag 178 | 0 % |
+
+**Wie die 95 % berechnet sind:** Jede Variante läuft 200-mal, jedes Mal mit anderen zufälligen Fehlern. Für jeden Lauf steht fest, an welchem Tag die letzte Story fertig ist. Der 95-%-Tag ist der erste Tag, bis zu dem mindestens 190 der 200 Läufe fertig sind. Er ist also abgezählt und beruht auf keiner angenommenen Verteilung. Zufällig sind in der Simulation aber nur die Fehler. Schwankende Schätzungen, Krankheit oder geänderte Anforderungen kommen nicht vor. In einem echten Projekt ist die Unsicherheit daher größer, und der Termin braucht mehr Puffer.
+
+### Einschränkungen
+*   **Die Besetzung zählt am meisten.** Im festen Team warten Leute an den Gates, das verlängert das Projekt. Kann jeder jede Aufgabe übernehmen, schrumpft die Verspätung bei Batch 20 von 48 auf 11 Tage und der entgangene Nutzen auf 5 PT. Der 95-%-Tag liegt dann bei 58 statt 43 im Fluss.
+*   **Wartende arbeiten hier an nichts anderem.** Helfen sie in anderen Projekten, entsteht dort Nutzen, der hier nicht mitzählt. Die Zahlen für das feste Team sind deshalb eher eine Obergrenze.
+*   **Die Amortisationsdauer ist eine Annahme,** kein Messwert. Gemeint ist der Nutzen nach Abzug laufender Kosten.
+*   **Alle Features sind gleich viel wert.** Wer das wertvollste zuerst liefert, gewinnt im Fluss vermutlich mehr.
+*   **Randfall Nutzen je Story:** Bringt schon jede einzelne Story Nutzen, beträgt die Verspätung bei Batch 20 41 statt 48 Tage. Am Ergebnis ändert das wenig.
+
+**Nachrechnen** (Amortisationsdauer und Termin lassen sich mit `--payback-years` und `--deadline` ändern):
+```bash
+python examples/cost_of_delay/cost_of_delay.py results.csv
+python examples/cost_of_delay/plot_cost_of_delay.py results.csv images/Cost_of_delay.png
+```
 
 ## 3. Context Switching (Rüstkosten)
 Du sagtest: *"weil die nicht genutzten Ressourcen ja an anderen 'Bündeln' arbeiten können"*.
@@ -65,4 +105,6 @@ Die Simulation zeigt den **Flow-Efficiency**-Vorteil von Agile (schnelle Lead Ti
 
 Wie groß dieser Vorteil ist, hängt an den Annahmen. Je nach Fehlerrate, Alterszuschlag und Teambesetzung reicht er bei Batch 20 von wenigen Prozent bis über 60 %. Kosten alte Fehler nicht mehr als junge, verschwindet er ganz.
 
-Noch nicht abgebildet sind Cost of Delay, Context Switching und der Integrationsaufwand großer Batches (Abschnitte 2 bis 4). Context Switching und Integrationsaufwand dürften den Wasserfall zusätzlich Produktivität kosten. Cost of Delay betrifft dagegen den Wert der Lieferung, nicht den Aufwand.
+Dazu kommt der **Wert der früheren Lieferung** (Abschnitt 2). Wie viel er ausmacht, hängt vom Projekt ab. Bei einem Ertragsprojekt mit 3 Jahren Amortisation kostet die Verspätung bei Batch 20 rund 23 PT Nutzen und damit deutlich weniger als der Rework. Bei einem regulatorischen Projekt ist der Vorteil groß, wenn der Termin knapp ist: Der Fluss ist an Tag 49 zu 95 % sicher fertig, Batch 20 erst an Tag 107. Liegt der Termin weit genug entfernt, bringt die frühere Lieferung nichts.
+
+Noch nicht abgebildet sind Context Switching und der Integrationsaufwand großer Batches (Abschnitte 3 und 4). Beide dürften den Wasserfall zusätzlich Produktivität kosten.

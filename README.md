@@ -416,6 +416,7 @@ Summary:
   Rework: 75 person days (17%)
   Mean defect age: 3.1 days
   Duration: 45 days
+  Mean feature delivery: day 36.7
 ```
 
 Now the same stories with the same defects in a waterfall process, in which each feature passes the gates as a whole:
@@ -430,6 +431,7 @@ Summary:
   Rework: 152 person days (30%)
   Mean defect age: 18.6 days
   Duration: 89 days
+  Mean feature delivery: day 85.3
 ```
 
 The stories themselves take 360 person days in both cases. In the waterfall process, defects are about 19 instead of 3 days old when they are found. This doubles the rework, and the total effort rises by 18 %. The effort only counts days actually worked, so idle time at the gates is not the reason.
@@ -447,7 +449,7 @@ With factor 0, the waterfall process only takes longer (73 instead of 45 days) b
 
 **Keep in mind:** the rework factor is an estimate, and studies disagree on whether old defects really cost more. Compare several values instead of relying on a single run. If the summary says "Not finished", increase `--duration` before you compare.
 
-This example is a single run. [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) contains averages of 200 runs with different batch sizes and defect rates. To reproduce them, run `python examples/rework_costs/rework_costs.py results.csv`.
+This example is a single run. [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) contains averages of 200 runs with different batch sizes and defect rates. To reproduce them, run `python examples/rework_costs/rework_costs.py results.csv`. Section 2 of the analysis shows what the later delivery costs; its numbers come from `python examples/cost_of_delay/cost_of_delay.py results.csv`.
 
 ## CLI Usage
 
@@ -478,7 +480,7 @@ The word `run` is optional.
 
 There is also a ```--help```feature
 
-Text output ends with a summary: total effort in person days, the share spent on rework, the mean age of defects when they are found, and the duration. JSON output contains the same figures under `summary`. Only rework triggered by a `defect_discovery_phase` counts as rework there; rework written into a story as ordinary tasks counts as normal work.
+Text output ends with a summary: total effort in person days, the share spent on rework, the mean age of defects when they are found, the duration, and the mean day on which a feature was delivered. A feature counts as delivered when its last story is finished; incomplete features are left out. JSON output contains the same figures under `summary`. Only rework triggered by a `defect_discovery_phase` counts as rework there; rework written into a story as ordinary tasks counts as normal work.
 
 ### Examples
 

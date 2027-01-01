@@ -90,6 +90,8 @@ def test_json_summary(stories_file):
         "rework_share": 6 / 54,
         "mean_defect_age": 42,
         "duration": 51,
+        # Both stories belong to the default feature, S1 is the last one
+        "mean_feature_delivery": 51,
         "finished_stories": 2,
         "total_stories": 2,
     }
@@ -110,13 +112,15 @@ def test_text_summary_is_at_the_end(stories_file):
         "  Total effort: 54 person days\n"
         "  Rework: 6 person days (11%)\n"
         "  Mean defect age: 42.0 days\n"
-        "  Duration: 51 days\n\n"
+        "  Duration: 51 days\n"
+        "  Mean feature delivery: day 51.0\n\n"
     )
 
 
 def test_unfinished_run_is_reported(stories_file):
     output = run_cli(stories_file, "-d", "10")
     assert "no defects found" in output
+    assert "Mean feature delivery: no feature finished" in output
     assert "Not finished: only 0 of 2 stories are done" in output
 
 
@@ -129,3 +133,4 @@ def test_summary_without_stories():
     assert summary.total_effort == 0
     assert summary.rework_share == 0
     assert summary.duration == 0
+    assert summary.mean_feature_delivery is None

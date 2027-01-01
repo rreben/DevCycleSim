@@ -75,8 +75,8 @@ class FlexibleProcess(FastProcess):
         self._move_from_backlog_to_spec()
 
 
-def simulate(seed, team, rate_scale, batch, factor, aging):
-    """Runs one variant until all stories are finished"""
+def run_process(seed, team, rate_scale, batch, factor, aging):
+    """Runs one variant until all stories are finished, returns the process"""
     for phase, rate in BASE_RATES.items():
         scenarios.DEFECT_RATES[phase] = rate * rate_scale
     # The defects are drawn for all stories before they are put into batches,
@@ -113,8 +113,14 @@ def simulate(seed, team, rate_scale, batch, factor, aging):
         if day > MAX_DAYS:
             raise RuntimeError("Simulation does not finish")
         process.process_day(day)
+    return process
 
-    summary = process.get_summary()
+
+def simulate(seed, team, rate_scale, batch, factor, aging):
+    """Returns the key figures of one variant"""
+    summary = run_process(
+        seed, team, rate_scale, batch, factor, aging
+    ).get_summary()
     return {
         "seed": seed, "team": team, "rate_scale": rate_scale, "batch": batch,
         "factor": factor, "aging": aging,
