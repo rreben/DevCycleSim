@@ -156,7 +156,21 @@ class Process:
     ) -> None:
         """
         Moves a story to the target step.
-        Uses add_in_front for backwards movements, add otherwise.
+        Stories in rework go to the front of the queue, in both directions:
+        back to the origin of the defect and on the way forward through the
+        correction. All other stories queue up at the end.
+
+        Why the way forward counts as well: a corrected story used to go to
+        the end of the queue for its retest. With batches, the whole next
+        batch could already be waiting there, or not, depending on the day
+        the defect was found. So the same defect cost no waiting at all or
+        many days. This made batches of medium size look slower and much less
+        predictable than they are, which distorted the comparison with flow.
+
+        Once the correction is complete, the story has no more priority.
+        Rework that is written into a story as ordinary tasks only has
+        priority on the way back, because its retest cannot be told from
+        normal work.
 
         Args:
             story: The story to be moved
@@ -166,12 +180,12 @@ class Process:
         # Reset story status
         story.status = StoryStatus.PENDING
 
-        # Determine if this is a step backwards in the process
-        if is_forward(target_step.phase, current_step.phase):
-            # Moving backwards - prioritize with add_in_front
+        goes_back = is_forward(target_step.phase, current_step.phase)
+        next_task = story.current_task
+        in_correction = next_task is not None and next_task.is_correction
+        if goes_back or in_correction:
             target_step.add_in_front(story)
         else:
-            # Normal flow (same phase or forward) - use regular add
             target_step.add(story)
 
     def _process_completed_stories(self) -> None:
@@ -243,7 +257,8 @@ class Process:
 
         Special handling for stories that need rework:
         - Identifies stories that need to go back to an earlier phase
-        - Uses add_in_front to prioritize these cases
+        - Uses add_in_front to prioritize these cases until the correction
+          is complete, see _move_story_to_target()
         - Supports jumps across multiple phases (e.g. ROLLOUT to SPEC)
         """
         self._process_completed_stories()
