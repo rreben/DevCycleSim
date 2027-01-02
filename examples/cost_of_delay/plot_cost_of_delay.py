@@ -22,7 +22,7 @@ for r in csv.DictReader(open(sys.argv[1])):
         features[batch] += [int(r[n]) for n in r if n.startswith("feature_")]
         durations[batch].append(int(r["duration"]))
 
-days = np.arange(0, 206)
+days = np.arange(0, 231)
 fig, axes = plt.subplots(2, 1, figsize=(9, 7.6))
 for ax, data, title, ylabel in zip(axes, (features, durations), (
         "Ertragsprojekt: Jedes fertige Feature bringt Nutzen",
@@ -44,7 +44,7 @@ for ax, data, title, ylabel in zip(axes, (features, durations), (
     ax.set_ylabel(ylabel, color=MUTED)
     ax.set_xlabel("Arbeitstag", color=MUTED)
     ax.set_ylim(0, 102)
-    ax.set_xlim(0, 205)
+    ax.set_xlim(0, 230)
     ax.set_yticks(range(0, 101, 25), [f"{v} %" for v in range(0, 101, 25)])
     ax.grid(axis="y", color="#e7e7e7", lw=0.8)
     ax.set_axisbelow(True)
@@ -52,7 +52,7 @@ for ax, data, title, ylabel in zip(axes, (features, durations), (
     for s in ax.spines.values():
         s.set_visible(False)
 axes[1].axhline(95, color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
-axes[1].annotate("95 %", (205, 95), xytext=(4, 0), va="center", color=MUTED,
+axes[1].annotate("95 %", (230, 95), xytext=(4, 0), va="center", color=MUTED,
                  textcoords="offset points", annotation_clip=False)
 fig.suptitle("Große Batches liefern Wochen später", x=0.012, y=0.985,
              ha="left", fontsize=14, fontweight="bold", color=INK)

@@ -53,7 +53,7 @@ Special features of the simulation:
 - Flexible resource planning through ResourcePlans that define different capacities for various time periods
 - Detailed statistics for each simulation day
 - Support for rework by returning stories to earlier phases
-- Prioritization of rework through automatic placement at the front of the queue
+- Prioritization of rework through automatic placement at the front of the queue, until the correction is complete (see [Priority of corrections](#priority-of-corrections))
 - Configurable story generation with random or predefined properties
 
 This detailed modeling enables the investigation of resource constraints and process dynamics, providing valuable insights into the practical application of agile practices.
@@ -120,7 +120,7 @@ The simulation works on several levels. And there is a processing for the start 
 
 **Process level:** In the process level user stories are transported from one process-step / machine / SDLC phase to the next. If there are errors / if there is rework necessary user stories might be sent back to previous steps.
 
-**ProcessStep level:** A process step represents a step in the process. There are the steps specification, development, test and roll-out. Each morning (in ```start_of_day_processing()```) the workload is adjusted to capacity (in ```adjust_workload_to_capacity()```). If there are free capacities for the day new user stories are moved from the input queue to the Work-in-Process queue. If a rework comes in it is worked on immediately, thus other user_stories might have to be sent back to the input-queue, as they have to wait for free ressources till the rework is done. This situation might also occur if there is a reduction in capacity / ressources in comparison to the previous day.
+**ProcessStep level:** A process step represents a step in the process. There are the steps specification, development, test and roll-out. Each morning (in ```start_of_day_processing()```) the workload is adjusted to capacity (in ```adjust_workload_to_capacity()```). If there are free capacities for the day new user stories are moved from the input queue to the Work-in-Process queue. If a rework comes in, it goes to the front of the input queue and is the next to be worked on as soon as somebody is free. It does not interrupt work in progress. User stories are only sent back from Work-in-Process to the input queue if there is a reduction in capacity / ressources in comparison to the previous day.
 
 **UserStory level:** The user story keeps track of the status and the tasks that have been completed so far. When a task is completed the task pointer is moved to the next task (which could be worked on the next day). If this task is another phase. Then the UserStory is set to "complete" for this phase. The ProcessStep will then move it to the "Complete" Queue. Note that we just check whether the next step is from a different phase, as there might be rework. In this sense "complete" means the ressources working in the process step are considering the work done and think it is ready for the next phase.
 
@@ -407,6 +407,19 @@ For example, a development defect is found in testing after 40 days. The correct
 
 Because of the rounding, a factor of 0.05 has no effect on defects younger than 10 days.
 
+### Priority of corrections
+
+A story in correction is always next in line. It goes to the front of the input queue in every phase of the correction: on the way back to the origin of the defect, and on the way forward again, for example for the retest. It does not interrupt work that has already started. Once the correction is complete, the story queues up at the end like all others.
+
+The priority has two effects:
+
+- A corrected story does not have to wait behind the next batch for its retest. Otherwise the same defect would cost no waiting at all or many days, depending on the day it is found.
+- Stories that have not been tested yet wait a little longer, so their defects get older. This matters most if the whole project is one batch, because then all stories are waiting for their test at the same time.
+
+There is no option to change this rule. It only applies to defects given by a `defect_discovery_phase`. If you write rework into a story as ordinary tasks, as in [Example 5](#example-5), the story only has priority on the way back: the simulation cannot tell its retest from normal work.
+
+**Older versions:** up to January 2027, corrected stories went to the end of the queue on the way forward. Results with defects from older versions are therefore not comparable. In the averages below, batches of 10 and 20 stories used to take longer and batches of 60 stories less time.
+
 ### Example simulation
 
 We use the 60 small stories of Example 10. They belong to 3 features of 20 stories each and contain defects. First we simulate continuous flow:
@@ -423,7 +436,7 @@ Summary:
   Rework: 75 person days (17%)
   Mean defect age: 3.1 days
   Duration: 45 days
-  Mean feature delivery: day 36.7
+  Mean feature delivery: day 35.7
 ```
 
 Now the same stories with the same defects in a waterfall process, in which each feature passes the gates as a whole:
@@ -434,25 +447,25 @@ devcyclesim run --no-plot --stories-file examples/example_10_small/small_stories
 
 ```
 Summary:
-  Total effort: 512 person days
-  Rework: 152 person days (30%)
-  Mean defect age: 18.6 days
-  Duration: 89 days
-  Mean feature delivery: day 85.3
+  Total effort: 516 person days
+  Rework: 156 person days (30%)
+  Mean defect age: 18.7 days
+  Duration: 88 days
+  Mean feature delivery: day 76.3
 ```
 
-The stories themselves take 360 person days in both cases. In the waterfall process, defects are about 19 instead of 3 days old when they are found. This doubles the rework, and the total effort rises by 18 %. The effort only counts days actually worked, so idle time at the gates is not the reason.
+The stories themselves take 360 person days in both cases. In the waterfall process, defects are about 19 instead of 3 days old when they are found. This doubles the rework, and the total effort rises by 19 %. The effort only counts days actually worked, so idle time at the gates is not the reason.
 
 To see how much this depends on the parameters, add them to both commands:
 
 | Parameters | Effort with flow | Effort with waterfall | Difference |
 |---|---|---|---|
 | `--rework-factor 0` | 431 | 431 | none |
-| `--rework-factor 0.05 --rework-aging origin` | 432 | 463 | +7 % |
-| `--rework-factor 0.05` (default) | 435 | 512 | +18 % |
-| `--rework-factor 0.1` | 457 | 599 | +31 % |
+| `--rework-factor 0.05 --rework-aging origin` | 432 | 462 | +7 % |
+| `--rework-factor 0.05` (default) | 435 | 516 | +19 % |
+| `--rework-factor 0.1` | 457 | 592 | +30 % |
 
-With factor 0, the waterfall process only takes longer (73 instead of 45 days) but needs no additional effort. So the extra effort comes only from the age of the defects.
+With factor 0, the waterfall process only takes longer (73 instead of 44 days) but needs no additional effort. So the extra effort comes only from the age of the defects.
 
 **Keep in mind:** the rework factor is an estimate, and studies disagree on whether old defects really cost more. Compare several values instead of relying on a single run. If the summary says "Not finished", increase `--duration` before you compare.
 
@@ -480,10 +493,10 @@ The two runs of Example 10 [above](#example-simulation) show the delay:
 
 | Example 10 | Mean feature delivery | Duration |
 |---|---|---|
-| Flow | day 36.7 | 45 days |
-| Waterfall | day 85.3 | 89 days |
+| Flow | day 35.7 | 45 days |
+| Waterfall | day 76.3 | 88 days |
 
-On average, the waterfall process delivers each feature about 49 working days later.
+On average, the waterfall process delivers each feature about 41 working days later.
 
 ### Comparing both kinds of projects
 
@@ -517,29 +530,29 @@ The script prints all variants: a fixed team (2,4,4,2) and a flexible team in wh
 
 ```
 team     factor batch | delivery  delay | extra effort |     2y    3y*     5y    10y | delay if each story has a benefit
-fixed      0.05     1 |     33.5   +0.0 |         +0.0 |    0.0    0.0    0.0    0.0 | +0.0
-fixed      0.05    10 |     60.1  +26.6 |        +39.7 |   19.2   12.8    7.7    3.8 | +21.3
-fixed      0.05    20 |     81.6  +48.1 |        +77.6 |   34.6   23.1   13.8    6.9 | +40.8
-fixed      0.05    60 |    153.3 +119.7 |       +165.9 |   86.2   57.5   34.5   17.2 | +102.3
+fixed      0.05     1 |     32.5   +0.0 |         +0.0 |    0.0    0.0    0.0    0.0 | +0.0
+fixed      0.05    10 |     51.4  +18.9 |        +33.8 |   13.6    9.1    5.4    2.7 | +17.3
+fixed      0.05    20 |     70.4  +38.0 |        +74.8 |   27.3   18.2   10.9    5.5 | +35.4
+fixed      0.05    60 |    157.2 +124.7 |       +190.6 |   89.8   59.9   35.9   18.0 | +111.1
 ```
 
-With batches of 20 stories, features are delivered 48 days later. With a payback time of 3 years (marked with `*`), this costs a benefit worth 23 person days:
+With batches of 20 stories, features are delivered 38 days later. With a payback time of 3 years (marked with `*`), this costs a benefit worth 18 person days:
 
 ```
 lost benefit = planned effort / payback years * delay / 250 working days per year
-             = 360 / 3 * 48.1 / 250 = 23.1 person days
+             = 360 / 3 * 38.0 / 250 = 18.2 person days
 ```
 
-The extra effort for rework is higher, 78 person days. The last column shows the delay if every single story already had a benefit.
+The extra effort for rework is higher, 75 person days. The last column shows the delay if every single story already had a benefit.
 
 **Regulatory project** (day on which everything is finished):
 
 ```
 team     factor batch | median  95% safe | in time for day 90
 fixed      0.05     1 |     44        49 | 100%
-fixed      0.05    10 |     70        80 | 100%
-fixed      0.05    20 |     91       107 | 46%
-fixed      0.05    60 |    159       178 | 0%
+fixed      0.05    10 |     64        74 | 100%
+fixed      0.05    20 |     86        99 | 79%
+fixed      0.05    60 |    172       198 | 0%
 ```
 
 `95% safe` is the first day by which at least 95 % of the runs are finished, i.e. 190 of 200. It is counted, not calculated from an assumed distribution. `in time` is the share of runs that meet the deadline.
@@ -548,7 +561,7 @@ fixed      0.05    60 |    159       178 | 0%
 
 - Only the defects are random in the simulation. Real projects also have wrong estimates, sick leave and changing requirements, so they need a larger reserve than `95% safe`.
 - The payback time is an assumption. Compare several values.
-- The composition of the team matters most. In a flexible team, the delay with batches of 20 stories shrinks from 48 to 11 days.
+- The composition of the team matters most. In a flexible team, the delay with batches of 20 stories shrinks from 38 to 10 days.
 
 Section 2 of [analysis_agile_vs_waterfall.md](analysis_agile_vs_waterfall.md) (German) discusses the results in detail.
 
